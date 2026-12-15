@@ -3,51 +3,47 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Посуточно — бронь без звонков</title>
+  <title>Посуточная аренда квартир — Бишкек | Lalafo (прототип)</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <a class="logo" href="index.html">lalafo <small style="font-size:12px;color:#999;font-weight:400">прототип · HACK BISHKEK</small></a>
-  <nav><a href="index.html">Для гостя</a><a href="host.html">Кабинет хозяина</a></nav>
-</header>
+<main class="wrap">
+  <h1>Посуточная аренда квартир — Бишкек</h1>
+  <div class="layout">
+    <aside class="box filters">
+      <h3>Даты поездки</h3>
+      <div class="two">
+        <div><label>Заезд</label><input type="date" id="checkIn"></div>
+        <div><label>Выезд</label><input type="date" id="checkOut"></div>
+      </div>
+      <h3>Гости</h3>
+      <div class="stepper"><button type="button" id="gMinus">−</button><b id="guestsLbl">1</b><button type="button" id="gPlus">+</button></div>
+      <h3>Цена за ночь до</h3>
+      <input type="number" id="maxPrice" placeholder="например, 3000" min="0" step="100">
+      <h3>Для командировки</h3>
+      <label class="check"><input type="checkbox" id="docs"> Документы для бухгалтерии</label>
+      <label class="check"><input type="checkbox" id="workspace"> Рабочее место</label>
+      <label class="check"><input type="checkbox" id="near"> Рядом с центром (до 2 км)</label>
+      <p></p>
+      <button class="full" id="apply">Показать</button>
+      <p class="small" style="text-align:center"><a href="index.html" class="muted">Сбросить фильтры</a></p>
+    </aside>
 
-<main>
-  <section class="card">
-    <select id="listingSelect"></select>
-    <img id="photo" class="photo" alt="Фото квартиры">
-    <h1 id="title">Загрузка…</h1>
-    <div class="muted" id="meta"></div>
-
-    <div class="cal-head">
-      <button class="secondary" id="prev">‹</button>
-      <strong id="monthLabel"></strong>
-      <button class="secondary" id="next">›</button>
-    </div>
-    <div class="cal" id="calendar"></div>
-    <div class="legend">
-      <span class="lg-free">свободно</span>
-      <span class="lg-weekend">выходные (дороже)</span>
-      <span class="lg-busy">занято</span>
-    </div>
-    <p class="muted">Нажмите дату заезда, затем дату выезда.</p>
-  </section>
-
-  <aside class="card">
-    <div class="price-big" id="basePrice"></div>
-    <div class="muted">за ночь в будни</div>
-
-    <div id="quoteBox" class="breakdown"></div>
-
-    <label>Ваше имя<input id="guestName" placeholder="Например, Айбек"></label>
-    <label>Телефон<input id="guestPhone" placeholder="+996 ..."></label>
-    <button id="bookBtn" disabled>Выберите даты</button>
-    <div id="msg"></div>
-  </aside>
+    <section>
+      <div class="toolbar">
+        <b id="count">Загрузка…</b>
+        <select id="sort">
+          <option value="price">Сначала дешевле</option>
+          <option value="distance">Ближе к центру</option>
+        </select>
+      </div>
+      <div class="cards" id="cards"></div>
+    </section>
+  </div>
 </main>
 
 <script src="config.js"></script>
-<script src="calendar.js"></script>
-<script src="app.js"></script>
+<script src="common.js"></script>
+<script src="list.js"></script>
 </body>
 </html>

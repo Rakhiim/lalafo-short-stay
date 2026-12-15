@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Квартира посуточно | Lalafo (прототип)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <p class="small muted" style="margin-top:14px"><a href="#" id="back">← К списку</a></p>
+  <div class="listing-grid">
+    <section>
+      <div class="photos" id="photos"></div>
+      <div class="box" style="margin-top:14px">
+        <div class="price" id="price"></div>
+        <h1 style="margin:6px 0" id="title">Загрузка…</h1>
+        <div class="row-gap" id="tags"></div>
+        <div class="host" id="host"></div>
+
+        <h2>Календарь занятости</h2>
+        <p class="muted small">Нажмите дату заезда, затем дату выезда. Серые — заняты, под датой — цена за ночь.</p>
+        <div class="cal-nav"><button class="ghost small" id="prev">‹</button><button class="ghost small" id="next">›</button></div>
+        <div class="months"><div id="m1"></div><div id="m2"></div></div>
+        <div class="legend"><span class="lg-free">свободно</span><span class="lg-busy">занято</span><span class="lg-sel">ваши даты</span></div>
+
+        <div class="host" id="near" style="margin-top:18px"></div>
+        <h2>Удобства</h2>
+        <ul class="amen" id="amen"></ul>
+      </div>
+    </section>
+
+    <aside class="box sticky">
+      <div><b class="price" id="sidePrice"></b> <span class="muted small" id="sideSub"></span></div>
+      <div class="dates-box">
+        <div><small>Заезд</small><b id="inLbl">—</b></div>
+        <div><small>Выезд</small><b id="outLbl">—</b></div>
+      </div>
+      <label>Гости</label>
+      <select id="guests"></select>
+      <div class="breakdown" id="breakdown"></div>
+      <button class="full" id="go" disabled>Выберите даты</button>
+      <div class="note">⏱ <span>Хозяин отвечает в течение 1 часа. Оплата при заселении — Lalafo деньги не берёт.</span></div>
+      <div id="msg"></div>
+    </aside>
+  </div>
+</main>
+<div class="mbar" id="mbar"><div><b id="mTotal">Выберите даты</b><div class="muted small" id="mSub">в календаре выше</div></div><button id="mGo" disabled>Запросить</button></div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="listing.js"></script>
+</body>
+</html>
