@@ -564,7 +564,6 @@ public class StayService {
     private String snapshot;
 
     // Один экземпляр приложения. Снимок сохраняется под той же блокировкой, что и бронь.
-    @org.springframework.beans.factory.annotation.Autowired
     void initStore(org.springframework.jdbc.core.JdbcTemplate jdbc, com.fasterxml.jackson.databind.ObjectMapper mapper,
                    @Value("${app.demo:false}") boolean demo) {
         db=jdbc;
@@ -585,6 +584,35 @@ public class StayService {
             snapshot=serialize();
             db.update("insert into stay_state(id,payload) values (1,?)",snapshot);
         }
+    }
+    @org.springframework.beans.factory.annotation.Autowired
+    void initialize(org.springframework.jdbc.core.JdbcTemplate jdbc, com.fasterxml.jackson.databind.ObjectMapper mapper,
+                    @Value("${app.demo:false}") boolean demo,
+                    @Value("${DEMO_OWNER_EMAIL:}") String email,
+                    kg.hackbishkek.shortstay.repository.UserRepository users) {
+        initStore(jdbc, mapper, demo);
+        if (demo && !email.isBlank()) assignDemoHomes(email, users);
+    }
+
+    private void assignDemoHomes(String email,
+                         kg.hackbishkek.shortstay.repository.UserRepository users) {
+
+        var log = org.slf4j.LoggerFactory.getLogger(StayService.class);
+        var account = users.findByEmailIgnoreCase(email.trim());
+        if (account.isEmpty()) {
+            log.warn("Demo owner account missing");
+            return;
+        }
+        long owner = account.get().getId();
+        int transferred = 0;
+        for (long id = 1; id <= 14; id++) {
+            Home home = homes.get(id);
+            if (home == null || home.owner != -1 || home.deleted) continue;
+            homes.put(id, new Home(owner, home.place, home.details, home.hidden, false));
+            transferred++;
+        }
+        if (transferred > 0) persist();
+        log.info("Demo owner assignment: {} transferred", transferred);
     }
     private void clearState(){
         listings.clear(); addresses.clear(); hostPhones.clear(); hostBlocked.clear();
