@@ -23,6 +23,12 @@ public record Booking(
         Instant createdAt,
         Instant expiresAt
 ) {
+    public Booking forHost() {
+        if(status==BookingStatus.CONFIRMED) return this;
+        return new Booking(id,listingId,checkIn,checkOut,nights,guests,guestName,null,comment,
+                needDocs,totalPrice,status,createdAt,expiresAt);
+    }
+
     public Booking withStatus(BookingStatus newStatus) {
         return new Booking(id, listingId, checkIn, checkOut, nights, guests, guestName, guestPhone,
                 comment, needDocs, totalPrice, newStatus, createdAt, expiresAt);

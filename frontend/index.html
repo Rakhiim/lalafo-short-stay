@@ -1,49 +1,38 @@
 <!doctype html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Посуточная аренда квартир — Бишкек | Lalafo (прототип)</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-<main class="wrap">
-  <h1>Посуточная аренда квартир — Бишкек</h1>
-  <div class="layout">
-    <aside class="box filters">
-      <h3>Даты поездки</h3>
-      <div class="two">
-        <div><label>Заезд</label><input type="date" id="checkIn"></div>
-        <div><label>Выезд</label><input type="date" id="checkOut"></div>
-      </div>
-      <h3>Гости</h3>
-      <div class="stepper"><button type="button" id="gMinus">−</button><b id="guestsLbl">1</b><button type="button" id="gPlus">+</button></div>
-      <h3>Цена за ночь до</h3>
-      <input type="number" id="maxPrice" placeholder="например, 3000" min="0" step="100">
-      <h3>Для командировки</h3>
-      <label class="check"><input type="checkbox" id="docs"> Документы для бухгалтерии</label>
-      <label class="check"><input type="checkbox" id="workspace"> Рабочее место</label>
-      <label class="check"><input type="checkbox" id="near"> Рядом с центром (до 2 км)</label>
-      <p></p>
-      <button class="full" id="apply">Показать</button>
-      <p class="small" style="text-align:center"><a href="index.html" class="muted">Сбросить фильтры</a></p>
-    </aside>
-
-    <section>
-      <div class="toolbar">
-        <b id="count">Загрузка…</b>
-        <select id="sort">
-          <option value="price">Сначала дешевле</option>
-          <option value="distance">Ближе к центру</option>
-        </select>
-      </div>
-      <div class="cards" id="cards"></div>
-    </section>
-  </div>
-</main>
-
-<script src="config.js"></script>
-<script src="common.js"></script>
-<script src="list.js"></script>
-</body>
-</html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Квартиры посуточно в Бишкеке · lalafo</title>
+<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=12"></head>
+<body class="browse"><main class="wrap">
+<form id="filters">
+<div class="finder">
+  <span class="category">Посуточная аренда</span>
+  <div class="location"><input type="search" id="q" aria-label="Адрес, район или ориентир" autocomplete="off" placeholder="Я ищу адрес, район или ориентир…"><div id="places" class="choices"></div></div>
+  <button class="find">Поиск</button>
+</div>
+<div class="crumbs">lalafo　›　Недвижимость　›　Посуточная аренда　›　Квартиры посуточно</div>
+<h1>Посуточная аренда квартир — Бишкек</h1>
+<div id="error" role="alert"></div>
+<div class="explore">
+<button type="button" id="filterToggle" aria-controls="facets" aria-expanded="false">Фильтры</button>
+<aside class="facets box" id="facets">
+<h2>Даты поездки</h2>
+<div class="trip"><label>Заезд<input type="date" id="checkIn"></label><label>Выезд<input type="date" id="checkOut"></label></div>
+<label class="switch"><span>Свободно на мои даты<small>Скрыть занятые</small></span><input id="free" type="checkbox" checked></label>
+<h2>Цена за ночь</h2>
+<div class="two"><input aria-label="Цена от, сом" type="number" id="minPrice" min="0" placeholder="От, сом"><input aria-label="Цена до, сом" type="number" id="maxPrice" min="1" placeholder="До, сом"></div>
+<div class="guestRow"><label for="guests">Гости</label><div class="stepper"><button type="button" id="less" aria-label="Уменьшить число гостей">−</button><input type="number" id="guests" min="1" max="30" value="1" required><button type="button" id="more" aria-label="Увеличить число гостей">+</button></div></div>
+<h2>Для командировки</h2>
+<label class="check"><input id="docs" type="checkbox">Документы для бухгалтерии</label>
+<label class="check"><input id="workspace" type="checkbox">Рабочее место</label>
+<label class="check"><input id="near" type="checkbox">До 2 км от центра</label>
+<button class="full">Показать квартиры</button>
+<a class="resetFilters" data-route="index">Сбросить все фильтры</a>
+</aside>
+<section class="results"><div class="toolbar"><span id="count">Загрузка…</span>
+<select aria-label="Сортировка" id="sort"><option value="price">Сначала дешевле</option><option value="distance">Ближе к центру</option></select>
+<button id="mapToggle" type="button" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>На карте</span></button></div>
+<section class="geo" hidden><div id="map"></div><div class="scale" id="scale"></div>
+<div class="small muted">До подтверждения показан район дома. Оценка цены по похожим квартирам в каталоге.</div></section>
+<div id="cards" class="cards"></div></section>
+</div></form></main>
+<script src="vendor/leaflet.js"></script><script src="config.js"></script><script src="common.js?v=12"></script><script src="list.js?v=12"></script></body></html>

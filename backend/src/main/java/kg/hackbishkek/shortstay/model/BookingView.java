@@ -11,6 +11,6 @@ public record BookingView(
         Booking booking,
         ListingCard listing,
         String address,
-        String hostPhone
+        String hostPhone, String house, boolean ownListing
 ) {
 }

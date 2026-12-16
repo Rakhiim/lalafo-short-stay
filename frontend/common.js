@@ -11,10 +11,11 @@ const $ = id => document.getElementById(id);
 async function api(path, options = {}) {
   let res;
   try {
-    res = await fetch(window.API_BASE + path, { headers: { 'Content-Type': 'application/json' }, ...options });
+    res = await fetch(window.API_BASE + path, { headers: { 'Content-Type': 'application/json', ...(account ? {Authorization:'Bearer '+account.token} : {}) }, ...options });
   } catch (e) {
     throw new Error('Сервер недоступен. Запущен ли бэкенд? (' + window.API_BASE + ')');
   }
+  if (res.status===401 && account && !path.includes('/auth/')) signIn();
   if (!res.ok) {
     let text = 'Ошибка ' + res.status;
     try { const j = await res.json(); text = j.message || j.error || text; } catch (_) {}
@@ -29,7 +30,7 @@ function iso(d) {
 }
 function parseIso(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
 function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
-function today() { const t = new Date(); t.setHours(0, 0, 0, 0); return t; }
+function today() { return parseIso(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bishkek'}).format(new Date())); }
 /** "20 янв" / "ср, 20 января" */
 function fmtDate(s, withDow = false) {
   const d = typeof s === 'string' ? parseIso(s) : s;
@@ -61,18 +62,18 @@ function qs(obj) {
 // ---------- карточка объявления ----------
 function cardHtml(card, params) {
   const l = card.listing;
-  const link = 'listing.html?' + qs({ id: l.id, checkIn: params.checkIn, checkOut: params.checkOut, guests: params.guests });
+  const link = route('listing',{ id: l.id, checkIn: params.checkIn, checkOut: params.checkOut, guests: params.guests });
   const dates = params.checkIn && params.checkOut && card.total != null
-    ? `<span class="pill ok">Свободно ${fmtDate(params.checkIn)} – ${fmtDate(params.checkOut)}</span>
+    ? `<span class="pill ${card.available===false?'':'ok'}">${card.available===false?'Занято':'Свободно'} ${fmtDate(params.checkIn)} – ${fmtDate(params.checkOut)}</span>
        <span class="total-line">${card.nights} ${nightsWord(card.nights)} = ${money(card.total)}</span>`
     : '<span class="muted small">Выберите даты — покажем итог</span>';
   return `
     <a class="card" href="${link}">
       <div class="card-photo" style="background-image:url('${esc(l.photos[0])}')">
-        <span class="badge vip">VIP</span><span class="badge online">⚡ Бронь онлайн</span>
+        <span class="badge online">⚡ Бронь онлайн</span>
       </div>
       <div class="card-body">
-        <div class="price">${l.weekdayPrice.toLocaleString('ru-RU')} KGS</div>
+        <div class="price">${l.weekdayPrice.toLocaleString('ru-RU')} сом</div>
         <div class="muted small">за сутки · выходные ${l.weekendPrice.toLocaleString('ru-RU')}</div>
         <div class="title">${esc(l.title)}</div>
         <div class="row-gap">${dates}</div>
@@ -105,7 +106,7 @@ function renderMonth(el, opts) {
     if (opts.start && key === opts.start) cls.push('selected');
     if (opts.end && key === opts.end) cls.push('selected');
     if (opts.start && opts.end && key > opts.start && key < opts.end) cls.push('inrange');
-    const price = info && d >= t ? `<small>${(info.price / 1000).toFixed(1).replace('.0', '').replace('.', ',')}к</small>` : '';
+    const price = info && d >= t ? `<small>${info.price}</small>` : '';
     html += `<div class="${cls.join(' ')}" data-date="${key}">${i}${price}</div>`;
   }
   html += '</div>';
@@ -121,19 +122,215 @@ const STATUS_RU = {
 };
 function fmtTimer(sec) { const m = Math.floor(sec / 60), s = sec % 60; return `${m}:${String(s).padStart(2, '0')}`; }
 
-/** Шапка в стиле Lalafo — одна на все страницы. */
-function renderHeader(active) {
-  const h = document.createElement('header');
-  h.className = 'topbar';
-  h.innerHTML = `
-    <div class="wrap topbar-in">
-      <a class="logo" href="index.html">lalafo</a>
-      <span class="muted small hide-m">Посуточная аренда · прототип HACK BISHKEK</span>
-      <nav>
-        <a href="index.html" class="${active === 'guest' ? 'on' : ''}">Найти жильё</a>
-        <a href="host.html" class="${active === 'host' ? 'on' : ''}">Кабинет хозяина</a>
-      </nav>
-      <a class="btn-pink hide-m" href="host.html">Разместить объявление</a>
-    </div>`;
+
+// Версия ссылок берётся из адреса общего скрипта на странице.
+const UI = new URL(document.currentScript.src).searchParams.get('v');
+function route(page, params={}) {
+  return page+'.html?'+qs({...params,ui:UI});
+}
+function returnPath(path){
+  const fallback=route('index');
+  if(!path)return fallback;
+  try{
+    const url=new URL(path,location.origin);
+    if(url.origin!==location.origin || !/^\/(index|listing|book|mine|status|chat|host|edit)\.html$/.test(url.pathname))return fallback;
+    url.searchParams.set('ui',UI);
+    return url.pathname+url.search;
+  }catch{return fallback}
+}
+document.querySelectorAll('a[data-route]').forEach(a=>a.href=route(a.dataset.route));
+let account=null;
+try{
+  const saved=JSON.parse(sessionStorage.getItem('account'));
+  if(saved?.userId>0 && saved.token)account=saved;
+  else sessionStorage.removeItem('account');
+}catch{sessionStorage.removeItem('account')}
+let redirecting=false;
+function signIn(){
+  if(redirecting)return;
+  redirecting=true;
+  sessionStorage.removeItem('account');
+  const target=new URL(location.href);
+  target.searchParams.set("ui",UI);
+  sessionStorage.setItem("back",target.pathname+target.search);
+  location.replace(route('auth'));
+}
+function renderHeader(active){
+  const h=document.createElement('header');
+  h.className='topbar';
+  h.innerHTML=`<div class="wrap topbar-in">
+    <a class="logo" href="${route('index')}">lalafo</a>
+    <nav>${[['guest','index','Найти жильё'],['mine','mine','Мои заявки'],['host','host','Арендодатель']].map(([key,page,name])=>
+      `<a data-page="${page}" href="${route(page)}" class="${active===key?'on':''}">${name}</a>`).join('')}</nav>
+    <div class="inbox">
+  <button type="button" id="bell" aria-label="Уведомления" aria-expanded="false" aria-controls="inboxPanel">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a3 3 0 0 0 4 0M12 2v1"/>
+    </svg><span class="bellLabel">Уведомления</span><span id="bellCount" hidden></span>
+  </button>
+  <section id="inboxPanel" aria-label="Уведомления" hidden>
+    <div class="inboxHead"><strong>История уведомлений</strong><button type="button" id="readAll" hidden>Прочитать все</button></div>
+    <div id="inboxError" role="status"></div>
+    <div id="inboxList">Загрузка…</div>
+  </section></div>
+    <button class="small grey" id="access">${account?esc(account.name)+' · Выйти':'Войти'}</button></div>`;
   document.body.prepend(h);
+  if (!document.body.classList.contains('browse') && !/\/(chat|auth|edit|host)\.html$/.test(location.pathname)) {
+    h.insertAdjacentHTML('afterend', '<form class="wrap finder secondary" action="index.html"><span class="category">Посуточная аренда</span><input type="hidden" name="ui" value="'+UI+'"><input name="q" type="search" placeholder="Я ищу…" aria-label="Поиск жилья"><button class="find">Поиск</button></form>');
+  }
+  const inbox = h.querySelector(".inbox");
+  if(account) {
+    startInbox(inbox);
+  } else {
+    $("bell").title="Войдите, чтобы увидеть историю уведомлений";
+    $("bell").onclick=()=>{
+      if(location.pathname.endsWith("/auth.html")) {
+        $("inboxPanel").hidden=!$("inboxPanel").hidden;
+        $("bell").setAttribute("aria-expanded",String(!$("inboxPanel").hidden));
+        $("inboxList").innerHTML="<p>Войдите, чтобы посмотреть историю уведомлений.</p>";
+      } else signIn();
+    };
+  }
+  if(account && active!=="host") api("/api/host/listings").then(items=>{
+    const missing=items.filter(a=>!a.home.place).length;
+    if(missing){
+      const link=h.querySelector(`a[data-page="host"]`);
+      link.textContent+=" ("+missing+")";
+      link.title="Укажите адрес для публикации скрытых квартир";
+    }
+  }).catch(()=>{});
+  if(location.pathname.endsWith('/auth.html')) $('access').style.display='none';
+  $('access').onclick=()=>{ if(account){sessionStorage.clear();location.replace(route('index'))}else signIn() };
+}
+function sendJson(path,data){
+  return api(path,{method:'POST',body:JSON.stringify(data)});
+}
+function chatLink(code,host=false,history=false){
+  const label=history?'История переписки':host?'Чат с гостем':'Чат с хозяином';
+  return `<a class="btn ghost small chatAction" href="${route('chat',{code,host:host?1:''})}">${label}</a>`;
+}
+const privatePage=document.currentScript.dataset.private;
+if(privatePage){
+  const main=document.querySelector('main');
+  main.hidden=true;
+  if(!account)signIn();
+  else api('/api/session').then(profile=>{
+    Object.assign(account,profile);
+    const script=document.createElement('script');
+    script.src=privatePage+'.js?v='+UI;
+    script.onload=()=>main.hidden=false;
+    script.onerror=()=>showLoadError('Не удалось загрузить страницу. Обновите её.');
+    document.body.append(script);
+  }).catch(e=>{if(!redirecting)showLoadError(e.message)});
+  function showLoadError(message){
+    main.textContent=message;
+    main.hidden=false;
+  }
+}
+window.addEventListener('pageshow',event=>{
+  if(event.persisted && (privatePage || (account?.token||null)!==(JSON.parse(sessionStorage.getItem('account'))?.token||null)))location.reload();
+});
+
+function startInbox(root){
+const toasts = document.createElement('div');
+toasts.id = 'noticeToasts';
+toasts.setAttribute('aria-live','polite');
+document.body.append(toasts);
+const panel = $('inboxPanel');
+const bell = $('bell');
+const key = 'latestNotice:'+account.userId;
+let items = [], version = 0, loading = false, signature = '';
+
+function destination(n) {
+  if(n.kind === 'MESSAGE') return route('chat',{code:n.code,host:n.host?1:''});
+  return n.host ? route('host',{id:n.listingId,booking:n.code}) : route('status',{code:n.code});
+}
+function noticeLink(n) {
+  const a = document.createElement('a');
+  a.href = destination(n);
+  a.className = 'noticeItem '+(n.read?'seen':'fresh');
+  const stamp = new Date(n.time).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  a.innerHTML = `<b>${esc(n.title)}</b><span>${esc(n.detail)}</span><small>№ ${esc(n.code)} · ${stamp} · ${n.kind==='MESSAGE'?'В чат':'К заявке'} →</small>`;
+  a.onclick = async e => {
+    if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if(!n.read) await mark([n.id]);
+    location.href = a.href;
+  };
+  return a;
+}
+function toast(n) {
+  const box = document.createElement('div');
+  const close = document.createElement('button');
+  close.textContent = '×';
+  close.setAttribute('aria-label','Закрыть уведомление');
+  close.onclick = () => box.remove();
+  box.append(noticeLink(n),close);
+  toasts.prepend(box);
+  while(toasts.childElementCount>3) toasts.lastElementChild.remove();
+  setTimeout(()=>box.remove(),6500);
+}
+function render(data) {
+  items=data;
+  const unread=items.filter(n=>!n.read);
+  const count=unread.length;
+  const newest=items[0]?.id||0;
+  const previous=Number(sessionStorage.getItem(key)??(newest-1));
+  if(!document.hidden){
+    if(panel.hidden) unread.filter(n=>n.id>previous).slice(0,3).reverse().forEach(toast);
+    sessionStorage.setItem(key,String(newest));
+  }
+  const next=newest+':'+unread.map(n=>n.id).join(',');
+  if(signature===next)return;
+  signature=next;
+  $('bellCount').hidden=!count;
+  $('bellCount').textContent=count>99?'99+':count;
+  bell.setAttribute('aria-label',count?'Уведомления, непрочитанных: '+count:'Уведомления');
+  document.title=(count?'('+count+') ':'')+document.title.replace(/^\(\d+\) /,'');
+  $('readAll').hidden=!count;
+  $('inboxList').replaceChildren(...items.map(noticeLink));
+  if(items.length){
+    const historyLabel=document.createElement("div");
+    historyLabel.className="historyLabel";
+    historyLabel.textContent=count ? "Непрочитанных: "+count+" · Всего: "+items.length : "Все прочитаны · Всего: "+items.length;
+    $("inboxList").prepend(historyLabel);
+  }
+  if(!items.length) $('inboxList').innerHTML='<p>Здесь появятся уведомления о заявках и новых сообщениях.</p>';
+}
+async function mark(ids) {
+  const request = ++version;
+  try {
+    const data = await sendJson('/api/notifications/read',ids);
+    if(request===version)render(data);
+    toasts.replaceChildren();
+  } catch { $('inboxError').textContent='Не удалось отметить прочитанным. Повторите попытку.'; }
+}
+async function refresh() {
+  if(loading) return;
+  loading=true;
+  const request=version;
+  try {
+    const data=await api('/api/notifications',{cache:'no-store'});
+    if(version===request){
+      $('inboxError').textContent='';
+      render(data);
+    }
+  } catch {
+    $('inboxError').textContent='Нет связи с сервером. Повторяем попытку…';
+  } finally {loading=false}
+}
+function show(open){
+  panel.hidden=!open;
+  bell.setAttribute('aria-expanded',String(open));
+  if(open){toasts.replaceChildren();refresh()}
+}
+bell.onclick=()=>show(panel.hidden);
+$('readAll').onclick=()=>mark(items.filter(n=>!n.read).map(n=>n.id));
+document.addEventListener('click',e=>{if(!root.contains(e.target))show(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){show(false);bell.focus()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+window.addEventListener('pageshow',refresh);
+window.addEventListener('booking-changed',refresh);
+refresh();
+setInterval(refresh,3000);
 }

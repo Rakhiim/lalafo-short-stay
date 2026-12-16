@@ -19,7 +19,7 @@ public class JwtService {
     private final long expirationMillis = 24 * 60 * 60 * 1000L;
 
     public JwtService(@Value("${app.jwt.secret}") String secret) {
-        this.secretKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+        this.secretKey = secret.isBlank() ? Jwts.SIG.HS256.key().build() : Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
     }
 
     public String generateToken(Long userId) {

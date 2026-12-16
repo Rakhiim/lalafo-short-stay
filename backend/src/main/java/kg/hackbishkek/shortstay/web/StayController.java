@@ -9,10 +9,12 @@ import kg.hackbishkek.shortstay.model.Listing;
 import kg.hackbishkek.shortstay.model.ListingCard;
 import kg.hackbishkek.shortstay.model.PricesRequest;
 import kg.hackbishkek.shortstay.model.Quote;
-import kg.hackbishkek.shortstay.service.StayService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.CrossOrigin;
+import kg.hackbishkek.shortstay.service.*;
+import kg.hackbishkek.shortstay.repository.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,18 +32,92 @@ import java.util.Map;
 
 /**
  * REST API. Даты — YYYY-MM-DD. Выезд (checkOut / to) не включается: это утро после последней ночи.
- * CrossOrigin("*") — чтобы фронт с другого домена мог ходить на API (для демо).
  */
 @RestController
 @RequestMapping("/api")
-@CrossOrigin(origins = "*")
+
 public class StayController {
 
     private final StayService service;
+    private final GeoService geo;
+    private final JwtService jwt;
+    private final HttpServletRequest http;
+    private final UserRepository users;
 
-    public StayController(StayService service) {
-        this.service = service;
+    public StayController(StayService service, GeoService geo, JwtService jwt, HttpServletRequest http, UserRepository users) {
+        this.service=service;
+        this.geo=geo;
+        this.jwt=jwt;
+        this.http=http;
+        this.users=users;
     }
+    private record Actor(long id,String name,String phone){}
+    private Actor actor(){
+        String header=http.getHeader("Authorization");
+        if(header!=null && header.startsWith("Bearer ")){
+            try{
+                long id=jwt.extractUserId(header.substring(7));
+                if (id <= 0) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Войдите в аккаунт");
+                var u=users.findById(id).orElseThrow();
+                return new Actor(id,u.getName(),u.getPhone());
+            }catch(io.jsonwebtoken.JwtException | IllegalArgumentException | java.util.NoSuchElementException ignored){}
+        }
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Войдите в аккаунт");
+    }
+
+    @GetMapping("/session")
+    public Map<String, Object> session() {
+        Actor a = actor();
+        return Map.of("userId", a.id(), "name", a.name(), "phone", a.phone());
+    }
+
+    @GetMapping("/places")
+    public Map<String,Object> places(@RequestParam String q,@RequestParam(defaultValue="false") boolean buildings){
+        return Map.of("connected",geo.connected(),"items",geo.find(q,buildings));
+    }
+    @GetMapping("/points")
+    public Object points(){return service.points();}
+    @GetMapping("/host/listings")
+    public Object owned(){return service.owned(actor().id);}
+    @PostMapping("/host/listings")
+    public Object edit(@RequestBody StayService.Edit edit){
+        Actor a=actor();
+        return service.edit(edit,a.id,a.name,a.phone,geo);
+    }
+    @GetMapping("/notifications")
+    public List<StayService.Notice> notifications() {
+        return service.notifications(actor().id);
+    }
+
+    @PostMapping("/notifications/read")
+    public List<StayService.Notice> read(@RequestBody java.util.Set<Long> ids) {
+        return service.markRead(actor().id, ids);
+    }
+
+    @GetMapping("/mine")
+    public Object mine(@RequestParam(defaultValue="false") boolean host){return service.mine(actor().id,host);}
+    @GetMapping("/bookings/{code}/chat/info")
+    public StayService.ChatInfo chatInfo(@PathVariable String code) {
+        return service.chatInfo(code, actor().id);
+    }
+
+    @GetMapping("/bookings/{code}/chat")
+    public Object lines(@PathVariable String code){return service.chat(code,actor().id,null);}
+    @PostMapping("/bookings/{code}/chat")
+    public Object send(@PathVariable String code,@RequestBody Map<String,String> msg){
+        return service.chat(code,actor().id,msg.getOrDefault("text",""));
+    }
+    @PostMapping("/bookings/{code}/review")
+    public Object review(@PathVariable String code,@RequestBody StayService.Review review){
+        return service.review(code,actor().id,review);
+    }
+    @GetMapping("/bookings/{code}/review")
+    public boolean reviewed(@PathVariable String code){
+        service.guest(code,actor().id);
+        return service.reviewed(code);
+    }
+    @GetMapping("/listings/{id}/reviews")
+    public Object reviews(@PathVariable long id){return service.reviews(id);}
 
     @GetMapping("/health")
     public Map<String, String> health() {
@@ -63,10 +139,11 @@ public class StayController {
             @RequestParam(required = false) Boolean docs,
             @RequestParam(required = false) Boolean workspace,
             @RequestParam(required = false) Double maxKm,
+            @RequestParam(required = false) Integer minPrice,
             @RequestParam(required = false) Integer maxPrice,
             @RequestParam(required = false) Boolean onlyAvailable,
             @RequestParam(required = false) String sort) {
-        return service.search(checkIn, checkOut, guests, docs, workspace, maxKm, maxPrice, onlyAvailable, sort);
+        return service.search(checkIn, checkOut, guests, docs, workspace, maxKm, minPrice, maxPrice, onlyAvailable, sort);
     }
 
     @GetMapping("/listings/{id}")
@@ -94,12 +171,15 @@ public class StayController {
     @PostMapping("/bookings")
     @ResponseStatus(HttpStatus.CREATED)
     public Booking createBooking(@RequestBody BookingRequest request) {
-        return service.createBooking(request);
+        Actor a=actor();
+        return service.request(new BookingRequest(request.listingId(),request.checkIn(),request.checkOut(),
+            request.guests(),a.name,a.phone,request.comment(),request.needDocs()),a.id);
     }
 
     /** Статус заявки для гостя. Адрес и телефон хозяина — только когда CONFIRMED. */
     @GetMapping("/bookings/{code}")
     public BookingView booking(@PathVariable String code) {
+        service.guest(code,actor().id);
         return service.view(code);
     }
 
@@ -107,36 +187,53 @@ public class StayController {
     @GetMapping("/bookings/{code}/similar")
     public List<ListingCard> similar(@PathVariable String code,
                                      @RequestParam(defaultValue = "6") int limit) {
+        service.guest(code,actor().id);
         return service.similar(code, Math.min(Math.max(limit, 1), 12));
     }
 
     @PostMapping("/bookings/{code}/cancel")
     public Booking cancel(@PathVariable String code) {
+        service.guest(code,actor().id);
         return service.cancelByGuest(code);
     }
 
     // ---------------- Хозяин ----------------
-    // TODO (Муслима/Айпери): закрыть эти эндпоинты ключом хозяина (заголовок X-Host-Key)
+
+    @PutMapping("/host/listings/{id}/visibility")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void visibility(@PathVariable long id, @RequestParam boolean visible) {
+        service.changeListing(id,actor().id,visible ? StayService.ListingAction.PUBLISH : StayService.ListingAction.HIDE);
+    }
+
+    @DeleteMapping("/host/listings/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteListing(@PathVariable long id) {
+        service.changeListing(id,actor().id,StayService.ListingAction.DELETE);
+    }
 
     @GetMapping("/host/listings/{id}/bookings")
     public List<Booking> hostBookings(@PathVariable long id) {
-        return service.bookingsFor(id);
+        service.owner(id,actor().id);
+        return service.bookingsFor(id).stream().map(Booking::forHost).toList();
     }
 
     @PostMapping("/host/bookings/{code}/confirm")
     public Booking confirm(@PathVariable String code) {
+        service.host(code,actor().id);
         return service.confirm(code);
     }
 
     @PostMapping("/host/bookings/{code}/decline")
     public Booking decline(@PathVariable String code) {
-        return service.decline(code);
+        service.host(code,actor().id);
+        return service.decline(code).forHost();
     }
 
     /** Закрыть ночи [from, to) — бронь пришла не через Lalafo. */
     @PostMapping("/host/listings/{id}/block")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void block(@PathVariable long id, @RequestBody BlockRequest request) {
+        service.owner(id,actor().id);
         service.block(id, request.from(), request.to());
     }
 
@@ -145,11 +242,13 @@ public class StayController {
     public void unblock(@PathVariable long id,
                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        service.owner(id,actor().id);
         service.unblock(id, from, to);
     }
 
     @PutMapping("/host/listings/{id}/prices")
     public Listing prices(@PathVariable long id, @RequestBody PricesRequest request) {
+        service.owner(id,actor().id);
         return service.updatePrices(id, request.weekdayPrice(), request.weekendPrice());
     }
 }

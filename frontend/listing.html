@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Квартира посуточно | Lalafo (прототип)</title>
-  <link rel="stylesheet" href="style.css">
+  <title>Квартира посуточно · lalafo</title>
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <main class="wrap">
@@ -16,7 +16,7 @@
         <div class="price" id="price"></div>
         <h1 style="margin:6px 0" id="title">Загрузка…</h1>
         <div class="row-gap" id="tags"></div>
-        <div class="host" id="host"></div>
+        <a class="reviewJump" href="#reviews" id="reviewJump">Отзывы гостей</a><div class="host" id="host"></div>
 
         <h2>Календарь занятости</h2>
         <p class="muted small">Нажмите дату заезда, затем дату выезда. Серые — заняты, под датой — цена за ночь.</p>
@@ -28,6 +28,7 @@
         <h2>Удобства</h2>
         <ul class="amen" id="amen"></ul>
       </div>
+      <section id="reviews" class="box reviews" aria-labelledby="reviewsHeading"></section>
     </section>
 
     <aside class="box sticky">
@@ -48,7 +49,7 @@
 <div class="mbar" id="mbar"><div><b id="mTotal">Выберите даты</b><div class="muted small" id="mSub">в календаре выше</div></div><button id="mGo" disabled>Запросить</button></div>
 
 <script src="config.js"></script>
-<script src="common.js"></script>
-<script src="listing.js"></script>
+<script src="common.js?v=12"></script>
+<script src="listing.js?v=12"></script>
 </body>
 </html>

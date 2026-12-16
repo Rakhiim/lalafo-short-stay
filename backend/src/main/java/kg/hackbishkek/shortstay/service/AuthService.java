@@ -36,7 +36,7 @@ public class AuthService {
     @Transactional
     public AuthResponse register(RegisterRequest request) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
-        String phone = request.phone().trim();
+        String phone = StayService.normalizePhone(request.phone());
 
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(
@@ -78,7 +78,7 @@ public class AuthService {
                                     "Неверный email или пароль"
                             ));
         } else {
-            user = userRepository.findByPhone(identifier)
+            user = userRepository.findByPhone(StayService.normalizePhone(identifier))
                     .orElseThrow(() ->
                             new ResponseStatusException(
                                     HttpStatus.UNAUTHORIZED,

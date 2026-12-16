@@ -1,6 +1,6 @@
 // Статус заявки: ждёт (таймер) → подтверждено / отклонено / истекло / отменено.
 // Страница сама опрашивает сервер каждые 3 секунды — гостю не нужно обновлять.
-renderHeader('guest');
+renderHeader('mine');
 const code = getParams().code;
 let data = null, poll = null, tick = null, similarShown = false;
 
@@ -11,7 +11,7 @@ async function load() {
     if (data.status !== 'PENDING') { clearInterval(poll); clearInterval(tick); }
     if ((data.status === 'DECLINED' || data.status === 'EXPIRED' || data.status === 'CANCELLED') && !similarShown) showSimilar();
   } catch (e) {
-    $('card').innerHTML = `<div class="msg err">${esc(e.message)}</div><p><a class="btn" href="index.html">К поиску</a></p>`;
+    $('card').innerHTML = `<div class="msg err">${esc(e.message)}</div><p><a class="btn" href="${route('index')}">К поиску</a></p>`;
     clearInterval(poll); clearInterval(tick);
   }
 }
@@ -27,14 +27,14 @@ function summary() {
     <div class="line"><span>Гости</span><b>${b.guests}</b></div>
     <div class="line"><span>Оплата</span><b>при заселении</b></div>
     ${b.needDocs ? '<span class="pill blue">📄 Документы для бухгалтерии</span>' : ''}
-    ${data.address ? `<div class="line" style="margin-top:8px"><span>📍 Адрес</span><b>${esc(data.address)}</b></div>
+    ${data.address ? `<div class="line" style="margin-top:8px"><span>📍 Адрес</span><b>${esc(data.address)}<br><a target="_blank" rel="noopener noreferrer" href="https://2gis.kg/bishkek/search/${encodeURIComponent(data.house)}">Открыть в 2ГИС ↗</a></b></div>
       <div class="line"><span>📞 Хозяин</span><b>${esc(data.hostPhone)}</b></div>` : ''}
   </div>`;
 }
 
 function draw() {
   const s = data.status, b = data.booking;
-  const back = `<a class="btn ghost" href="listing.html?${qs({ id: b.listingId })}">К объявлению</a>`;
+  const back = `<a class="btn ghost" href="${route('listing',{id:b.listingId})}">К объявлению</a>`;
   const views = {
     PENDING: () => `
       <div class="status-icon st-pending">⏱</div><h1>Запрос отправлен</h1>
@@ -60,11 +60,19 @@ function draw() {
       <div class="actions">${back}</div>`,
   };
   $('card').innerHTML = views[s]();
+  const actions=$('card').querySelector('.actions');
+  if(actions) actions.insertAdjacentHTML('beforeend',chatLink(code,false,data.ownListing));
+  else $('card').insertAdjacentHTML('beforeend','<div class="actions">'+chatLink(code,false,data.ownListing)+'</div>');
+  if(data.ownListing){
+    $('card').querySelector('a[href^="tel:"]')?.remove();
+    const subtitle=$('card').querySelector('h1 + p');
+    if(subtitle && s==='CONFIRMED')subtitle.textContent='Бронь оформлена до передачи квартиры в ваш кабинет.';
+  }else if(s==='CONFIRMED') reviewForm();
   if (s === 'PENDING') $('cancel').onclick = cancel;
 }
 
 async function cancel() {
-  try { await api(`/api/bookings/${code}/cancel`, { method: 'POST' }); load(); }
+  try { await api(`/api/bookings/${code}/cancel`, { method: 'POST' }); window.dispatchEvent(new Event('booking-changed')); load(); }
   catch (e) { alert(e.message); }
 }
 
@@ -79,7 +87,7 @@ async function showSimilar() {
   $('similarBox').style.display = 'block';
 }
 
-if (!code) location.href = 'index.html';
+if (!code) location.href = route('index');
 load();
 poll = setInterval(load, 3000);
 tick = setInterval(() => {   // плавный таймер между запросами
@@ -87,3 +95,43 @@ tick = setInterval(() => {   // плавный таймер между запр�
     data.secondsLeft--; const t = $('timer'); if (t) t.textContent = fmtTimer(data.secondsLeft);
   }
 }, 1000);
+
+async function reviewForm(){
+  const url='/api/bookings/'+encodeURIComponent(code)+'/review';
+  const b=data.booking,l=data.listing.listing;
+  const link=route('listing',{id:l.id})+'#reviews';
+  const done=()=>{ $('reviewEntry').innerHTML=`<a class="reviewJump" href="${link}">✓ Отзыв опубликован · Посмотреть отзывы</a>` };
+  if($('reviewEntry'))return;
+  $('card').insertAdjacentHTML('beforeend','<div id="reviewEntry"></div>');
+  try{if(await api(url)){done();return}}catch{$('reviewEntry').textContent='Не удалось проверить отзыв';return}
+  const labels=['Выберите оценку','Очень плохо','Плохо','Нормально','Хорошо','Отлично!'];
+  const tags={clean:'Чистота',photo:'Как на фото',wifi:'Wi-Fi',desk:'Рабочее место',docs:'Документы',fast:'Быстрый ответ',quiet:'Тихо'};
+  $('reviewEntry').innerHTML='<button class="full ghost" id="openReview">Оставить отзыв</button>';
+  document.body.insertAdjacentHTML('beforeend',`<dialog id="reviewDialog" aria-labelledby="reviewTitle"><form id="feedback">
+    <div class="reviewTop"><button type="button" id="closeReview" aria-label="Закрыть">←</button><h2 id="reviewTitle">Ваш отзыв</h2></div>
+    <div class="reviewStay"><img alt="" src="${esc(l.photos[0])}"><div><b>${esc(l.title)}</b><small>${fmtDate(b.checkIn)} – ${fmtDate(b.checkOut)} · бронь подтверждена ✓</small></div></div>
+    <fieldset><legend>Оцените проживание</legend><div class="pickStars">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="stars" value="${n}" required aria-label="${n} из 5"><span aria-hidden="true">★</span></label>`).join('')}</div>
+    <output id="grade">${labels[0]}</output></fieldset>
+    <h3>Что понравилось</h3><div class="reviewTags">${Object.entries(tags).map(([key,title])=>`<label><input type="checkbox" name="tags" value="${key}"><span>${title}</span></label>`).join('')}</div>
+    <label for="review">Комментарий</label><div class="reviewText"><textarea id="review" name="text" required maxlength="500" placeholder="Расскажите о проживании"></textarea><output id="length">0/500</output></div>
+    <p id="reviewError" role="alert"></p><button class="full" id="publishReview">Опубликовать отзыв</button>
+  </form></dialog>`);
+  const modal=$('reviewDialog'),form=$('feedback');
+  $('openReview').onclick=()=>modal.showModal();
+  $('closeReview').onclick=()=>modal.close();
+  form.oninput=()=>{
+    const score=Number(form.elements.stars.value);
+    $('grade').textContent=labels[score];
+    $('length').textContent=$('review').value.length+'/500';
+    $('review').setCustomValidity($('review').value.trim()?'':'Напишите комментарий');
+  };
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const values=new FormData(form);
+    $('publishReview').disabled=true;
+    try{
+      await sendJson(url,{stars:Number(values.get('stars')),tags:values.getAll('tags'),text:values.get('text').trim()});
+      modal.close();modal.remove();done();
+    }catch(err){$('reviewError').textContent=err.message;$('publishReview').disabled=false}
+  };
+}

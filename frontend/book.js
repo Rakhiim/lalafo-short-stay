@@ -6,8 +6,8 @@ let listing = null;
 function msg(text) { $('msg').innerHTML = text ? `<div class="msg err">${esc(text)}</div>` : ''; }
 
 async function init() {
-  if (!p.id || !p.checkIn || !p.checkOut) { location.href = 'index.html'; return; }
-  $('back').href = 'listing.html?' + qs(p);
+  if (!p.id || !p.checkIn || !p.checkOut) { location.href = route('index'); return; }
+  $('back').href = route('listing',p);
   listing = await api('/api/listings/' + p.id);
   const q = await api(`/api/listings/${p.id}/quote?checkIn=${p.checkIn}&checkOut=${p.checkOut}`);
   $('dates').textContent = `${fmtRange(p.checkIn, p.checkOut)} (${q.nights} ${nightsWord(q.nights)})`;
@@ -21,8 +21,10 @@ async function init() {
   $('send').textContent = 'Отправить запрос · ' + money(q.total);
   $('send').disabled = !q.available;
   if (!q.available) msg('Эти даты уже заняты — вернитесь и выберите другие');
-  // имя и телефон запоминаем в браузере, чтобы не вводить заново
-  try { $('name').value = localStorage.getItem('guestName') || ''; $('phone').value = localStorage.getItem('guestPhone') || ''; } catch (_) {}
+  for(const field of ['name','phone']){
+    $(field).value=account[field];
+    $(field).readOnly=true;
+  }
 }
 
 async function send(e) {
@@ -40,12 +42,8 @@ async function send(e) {
         guestName: name, guestPhone: phone, comment: $('comment').value.trim(), needDocs: $('needDocs').checked,
       }),
     });
-    try {
-      localStorage.setItem('guestName', name); localStorage.setItem('guestPhone', phone);
-      const mine = JSON.parse(localStorage.getItem('myBookings') || '[]'); mine.unshift(b.id);
-      localStorage.setItem('myBookings', JSON.stringify(mine.slice(0, 10)));
-    } catch (_) {}
-    location.href = 'status.html?code=' + b.id;
+
+    location.href = route('status',{code:b.id});
   } catch (err) { msg(err.message); $('send').disabled = false; }
 }
 
