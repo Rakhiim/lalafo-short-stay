@@ -26,3 +26,14 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+
+# Environment files and local secrets
+.env.*
+!.env.example
+application-local.properties
+
+# Database backups
+*.dump
+*.backup
+*.bak
+*.sql.gz
