@@ -73,6 +73,9 @@ label.check input { width: auto; margin-top: 2px; accent-color: var(--green); }
 .dates-box { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid var(--green); border-radius: 12px; overflow: hidden; margin: 10px 0; }
 .dates-box div { padding: 8px 12px; } .dates-box div + div { border-left: 1px solid var(--line); }
 .dates-box small { display: block; color: var(--muted); font-size: 11px; }
+.breakdown { padding-block: 14px; }
+.breakdown:empty { padding-bottom: 0; }
+.breakdown p { margin: 0; }
 .breakdown div { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; color: var(--muted); }
 .breakdown .total, .total { color: var(--text); display: flex; justify-content: space-between; font-weight: 800; font-size: 18px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 6px; }
 .months { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
