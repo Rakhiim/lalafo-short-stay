@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Новое объявление · lalafo</title><link rel="stylesheet" href="style.css?v=12"></head>
+<title>Новое объявление · lalafo</title><link rel="stylesheet" href="style.css?v=13"></head>
 <body><main class="wrap compact"><h1>Новое объявление</h1><a data-route="host">← Мои квартиры</a>
 <form id="editor" class="box">
 <label>Заголовок<input id="title" required minlength="4" maxlength="120" placeholder="Светлая студия с балконом"></label>
@@ -16,5 +16,9 @@
 <label>Фото по ссылке (необязательно)<input type="url" id="photo" placeholder="https://…"></label>
 <label class="check"><input type="checkbox" id="docsForAccounting">Документы для бухгалтерии</label>
 <label class="check"><input type="checkbox" id="workspace">Рабочее место</label>
+<h2>Удобства</h2><div id="extras"></div>
+<label>Другие удобства через запятую<input id="custom" placeholder="Например, детская кроватка"></label>
+<p class="muted small">Описание и правила видны всем. Не указывайте телефон и точный адрес.</p>
+<div id="profile"></div>
 <button class="full" id="save">Опубликовать</button></form><p id="error" role="alert"></p></main>
-<script src="config.js"></script><script src="common.js?v=12" data-private="edit"></script></body></html>
+<script src="profile.js?v=13"></script><script src="config.js"></script><script src="common.js?v=13" data-private="edit"></script></body></html>

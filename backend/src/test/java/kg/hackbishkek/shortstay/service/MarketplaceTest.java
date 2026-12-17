@@ -89,12 +89,17 @@ class MarketplaceTest {
         assertThrows(ResponseStatusException.class,()->s.listing(14));
         assertFalse(s.points().containsKey(14L));
         var edit=new StayService.Edit(14L,"Квартира в центре","Центр",2,3,2200,2500,
-                true,true,"demo2","этаж 3","");
+                true,true,"demo2","этаж 3","",java.util.List.of("Стиральная машина"),
+                new kg.hackbishkek.shortstay.model.Listing.Profile(45,"Диван","3 из 5",null,0,
+                        "14:00","12:00",true,false,false,false,true,null,null,"Тишина после 22:00"));
         assertThrows(ResponseStatusException.class,()->s.edit(edit,-1,"Хозяин","0700123456",geo));
         geo.find("Эркиндик",true);
         assertThrows(ResponseStatusException.class,()->s.edit(edit,7,"Другой","0700123456",geo));
         s.edit(edit,-1,"Хозяин","0700123456",geo);
-        assertTrue(open().points().containsKey(14L));
+        var restored=open();
+        assertTrue(restored.points().containsKey(14L));
+        assertEquals(edit.profile(),restored.listing(14L).profile());
+        assertTrue(restored.listing(14L).amenities().contains("Стиральная машина"));
     }
     private Booking send(StayService s) {
         var d=LocalDate.now(StayService.BISHKEK).plusDays(40);

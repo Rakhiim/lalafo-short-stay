@@ -20,6 +20,10 @@ public record Listing(
         int walkMinutes,
         String hostName,
         List<String> photos,
-        List<String> amenities
+        List<String> amenities, Listing.Profile profile
 ) {
+    public record Profile(Integer area, String beds, String floor, String view, Integer deposit,
+                          String checkIn, String checkOut, Boolean children, Boolean pets,
+                          Boolean smoking, Boolean parties, Boolean contactless, Boolean monthly,
+                          String description, String rules) {}
 }

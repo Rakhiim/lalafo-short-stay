@@ -285,7 +285,7 @@ public class StayService {
         }
         Listing updated = new Listing(l.id(), l.title(), l.district(), l.rooms(), l.maxGuests(), wd, we,
                 l.docsForAccounting(), l.workspace(), l.distanceKm(), l.walkMinutes(), l.hostName(),
-                l.photos(), l.amenities());
+                l.photos(), l.amenities(), l.profile());
         listings.put(l.id(), updated);
         persist();
         return updated;
@@ -467,7 +467,7 @@ public class StayService {
         if (workspace) amenities.add("Рабочий стол и стул");
         if (docs) amenities.add("Чек и акт для бухгалтерии");
         listings.put(id, new Listing(id, title, district, rooms, maxGuests, weekday, weekend, docs, workspace,
-                km, walk, host, photos, List.copyOf(amenities)));
+                km, walk, host, photos, List.copyOf(amenities), null));
         addresses.put(id, address);
         hostPhones.put(id, hostPhone);
         hostBlocked.put(id, new HashSet<>());
@@ -493,7 +493,19 @@ public class StayService {
     public record GuestReview(int stars, String text, Set<String> tags, String name, String month, int nights) {}
     public record Edit(Long id, String title, String district, int rooms, int maxGuests,
                        int weekdayPrice, int weekendPrice, boolean docsForAccounting, boolean workspace,
-                       String placeId, String details, String photo) {}
+                       String placeId, String details, String photo, List<String> amenities, Listing.Profile profile) {}
+
+    private void validateProfile(Listing.Profile p) {
+        if (p == null) return;
+        if (p.area()!=null && (p.area()<1 || p.area()>10000) ||
+            p.deposit()!=null && (p.deposit()<0 || p.deposit()>10000000) ||
+            clean(p.beds()).length()>100 || clean(p.floor()).length()>30 || clean(p.view()).length()>100 ||
+            clean(p.description()).length()>1000 || clean(p.rules()).length()>1000)
+            throw bad("Проверьте характеристики квартиры и правила");
+        for (String time : List.of(clean(p.checkIn()), clean(p.checkOut())))
+            if (!time.isEmpty() && !time.matches("([01][0-9]|2[0-3]):[0-5][0-9]"))
+                throw bad("Проверьте время заезда и выезда");
+    }
     public record Notice(long id, String kind, String code, long listingId, String title, String detail,
                          boolean host, Instant time, boolean read) {
         Notice asRead() {
@@ -733,12 +745,22 @@ public class StayService {
         if(!photo.isEmpty() && (photo.length()>1000 || !photo.matches("https://[a-zA-Z0-9.-]+/[a-zA-Z0-9._~/?&=%+-]+")))
             throw bad("Укажите HTTPS-ссылку на фотографию");
         double km=Math.round(Math.hypot((place.lat()-42.875)*111,(place.lon()-74.604)*81)*10)/10d;
+        validateProfile(r.profile);
         List<String> amenities=new ArrayList<>();
+        if (r.amenities != null) {
+            if (r.amenities.size()>40) throw bad("Выберите до 40 удобств");
+            for (String item : r.amenities) {
+                String value=clean(item);
+                if (value.isEmpty() || value.length()>60) throw bad("Проверьте название удобства");
+                if (!amenities.contains(value) && !value.equals("Рабочее место") &&
+                    !value.equals("Документы для бухгалтерии")) amenities.add(value);
+            }
+        }
         if(r.workspace) amenities.add("Рабочее место");
         if(r.docsForAccounting) amenities.add("Документы для бухгалтерии");
         Listing l=new Listing(id,clean(r.title),clean(r.district),r.rooms,r.maxGuests,r.weekdayPrice,r.weekendPrice,
             r.docsForAccounting,r.workspace,km,(int)Math.ceil(km*13),name,
-            photo.isEmpty() ? (r.id==null ? List.of("/flats/0.jpg") : listings.get(id).photos()) : List.of(photo),amenities);
+            photo.isEmpty() ? (r.id==null ? List.of("/flats/0.jpg") : listings.get(id).photos()) : List.of(photo),List.copyOf(amenities),r.profile);
         listings.put(id,l);
         homes.put(id,new Home(uid,place,clean(r.details),old!=null && old.hidden,false));
         addresses.put(id,place.name()+(clean(r.details).isEmpty()?"":", "+clean(r.details)));

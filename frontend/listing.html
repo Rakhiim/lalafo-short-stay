@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Квартира посуточно · lalafo</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <main class="wrap">
@@ -18,24 +18,28 @@
         <div class="row-gap" id="tags"></div>
         <a class="reviewJump" href="#reviews" id="reviewJump">Отзывы гостей</a><div class="host" id="host"></div>
 
-        <h2>Календарь занятости</h2>
-        <p class="muted small">Нажмите дату заезда, затем дату выезда. Серые — заняты, под датой — цена за ночь.</p>
-        <div class="cal-nav"><button class="ghost small" id="prev">‹</button><button class="ghost small" id="next">›</button></div>
-        <div class="months"><div id="m1"></div><div id="m2"></div></div>
-        <div class="legend"><span class="lg-free">свободно</span><span class="lg-busy">занято</span><span class="lg-sel">ваши даты</span></div>
-
-        <div class="host" id="near" style="margin-top:18px"></div>
-        <h2>Удобства</h2>
-        <ul class="amen" id="amen"></ul>
+        <div id="profile"></div>
+        <h2>Расположение</h2><div id="near"></div>
+        <p class="small muted" id="locationHint">Примерное расположение · точный адрес после подтверждения</p>
+        <div id="homeMap" aria-label="Примерное расположение квартиры"></div>
       </div>
       <section id="reviews" class="box reviews" aria-labelledby="reviewsHeading"></section>
     </section>
 
     <aside class="box sticky">
       <div><b class="price" id="sidePrice"></b> <span class="muted small" id="sideSub"></span></div>
-      <div class="dates-box">
-        <div><small>Заезд</small><b id="inLbl">—</b></div>
-        <div><small>Выезд</small><b id="outLbl">—</b></div>
+      <div id="amen"></div>
+      <button type="button" id="dates" popovertarget="calendar">
+        <small>Заезд и выезд</small>
+        <span id="inLbl">Выберите даты</span> <span id="outLbl"></span>
+      </button>
+      <div id="calendar" popover>
+        <div class="cal-nav"><button class="ghost" id="prev" aria-label="Предыдущий месяц">‹</button>
+          <b id="step"></b><button class="ghost" id="next" aria-label="Следующий месяц">›</button></div>
+        <div class="months"><div id="m1"></div><div id="m2"></div></div>
+        <div id="calError" role="alert"></div>
+        <div class="cal-nav"><button class="ghost" id="resetDates">Сбросить</button>
+        <button popovertarget="calendar" popovertargetaction="hide">Закрыть</button></div>
       </div>
       <label>Гости</label>
       <select id="guests"></select>
@@ -46,10 +50,10 @@
     </aside>
   </div>
 </main>
-<div class="mbar" id="mbar"><div><b id="mTotal">Выберите даты</b><div class="muted small" id="mSub">в календаре выше</div></div><button id="mGo" disabled>Запросить</button></div>
+<div class="mbar" id="mbar"><div><b id="mTotal">Выберите даты</b><div class="muted small" id="mSub">Заезд и выезд</div></div><button id="mGo" disabled>Запросить</button></div>
 
-<script src="config.js"></script>
-<script src="common.js?v=12"></script>
-<script src="listing.js?v=12"></script>
+<script src="profile.js?v=13"></script><script src="vendor/leaflet.js"></script><script src="config.js"></script>
+<script src="common.js?v=13"></script>
+<script src="listing.js?v=13"></script>
 </body>
 </html>

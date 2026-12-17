@@ -503,3 +503,36 @@ h2{font-size:21px}
 @media(max-width:1120px){.reviewGrid{grid-template-columns:1fr;gap:14px}}
 @media(max-width:860px){.reviews{scroll-margin-top:110px}.reviews h2{font-size:20px}.guestReview{padding:14px}.reviewScore{gap:14px}.reviewMetric{gap:6px}.reviewBy .ratingStars{letter-spacing:0}}
 @media(max-width:500px){#reviewDialog{width:100%;max-width:100%;max-height:100dvh;height:100dvh;border-radius:0}#feedback{display:flex;flex-direction:column;padding:0 16px 20px;min-height:100%}#publishReview{margin-top:auto}}
+
+#extras,.profileFields,#profile dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
+#extras label,.profileFields label{margin:0}
+.profileFields label:has(textarea){grid-column:1/-1}
+.profileFields textarea{display:block;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;resize:vertical}
+#profile dl{font-size:15px;line-height:1.45}
+#profile dl div:last-child:nth-child(odd){grid-column:1/-1}
+#profile dt,#profile dd{display:inline;margin:0;white-space:pre-wrap}
+#profile dt{color:var(--muted)}
+#profile dt:after{content:": "}
+#homeMap{height:290px;isolation:isolate;border-radius:18px}
+#amen{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+#amen span{background:#f2f4f6;font-size:13px;padding:6px 9px;border-radius:9px}
+#dates{background:#f2f4f6;color:inherit;text-align:left;width:100%;padding:12px 14px;font-size:16px}
+#dates small{display:block;color:var(--muted);margin-bottom:4px}
+#dates:after{content:"▾";float:right}
+#dates:focus-visible,body:has(#calendar:popover-open) #dates{outline:2px solid var(--green)}
+#calendar{position:fixed;inset:auto;margin:0;border:0;border-radius:22px;background:white;color:inherit;width:min(710px,100vw - 20px);max-height:calc(100dvh - 20px);padding:18px;box-shadow:0 8px 48px #14283833;overflow:auto;overscroll-behavior:contain}
+#calendar .cal-nav{align-items:center;gap:8px}
+#calendar .cal-nav:last-child{margin-top:14px}
+#calendar button{min-height:36px;font-size:15px}
+#calError{color:#b33232}
+@media(max-width:720px){
+ #calendar{padding:12px}
+ #calendar .months{grid-template-columns:1fr}
+ #calendar #m2{display:none}
+ #calendar .day{padding:6px 0}
+ #profile dl,.profileFields{grid-template-columns:1fr}
+ .listing-grid:has(#dates){display:flex;flex-direction:column;align-items:stretch}
+ .listing-grid:has(#dates)>section:first-child{display:contents}
+ .listing-grid:has(#dates) .photos{order:-2}
+ .listing-grid:has(#dates) aside{order:-1}
+}

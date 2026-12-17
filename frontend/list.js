@@ -7,8 +7,8 @@ let loaded=false;
 tiles.on('tileload',()=>loaded=true);
 tiles.on('tileerror',()=>{if(!loaded)$('error').textContent='Подложка карты недоступна. Квартиры можно выбрать из списка.'});
 const pins=L.layerGroup().addTo(map);
-const colors=['#50df99','#ffda5a','#ff994d','#ff6868'];
-const labels=['Ниже рынка','В рынке','Выше рынка','Подозрительно дёшево'];
+const colors=['#50df99','#ffda5a','#ff994d'];
+const labels=['Ниже рынка','В рынке','Выше рынка'];
 const initial=getParams();
 let catalog=[],points={},cards=[],selection=null,current={},sequence=0,timer,band=null,chosen=null;
 const norm=s=>s.toLowerCase().replace(/микрорайон/g,'мкр').replace(/[^а-яёa-z0-9]/g,'');
@@ -33,7 +33,7 @@ function estimate(card){
 }
 function classify(c){
   const ratio=rate(c)/(c.fair||rate(c));
-  return ratio<.6?3:ratio<.9?0:ratio<=1.1?1:2;
+  return ratio<.9?0:ratio<=1.1?1:2;
 }
 function draw(fit=true){
 
