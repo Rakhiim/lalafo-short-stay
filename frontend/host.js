@@ -85,6 +85,21 @@ async function init() {
   if(!selected())st.id=entries[0].listing.id;
   $('listing').innerHTML=entries.map(a=>`<option value="${a.listing.id}">${a.visible?'':a.home.place?'Скрыто · ':'Без адреса · '}#${a.listing.id} · ${esc(a.listing.title)}</option>`).join('');
   $('listing').value=st.id;
+  if(entries.length>30){
+    const search=document.createElement('input');
+    search.type='search';
+    search.placeholder='Поиск квартиры по номеру, названию или району';
+    search.setAttribute('aria-label',search.placeholder);
+    const options=Array.from($('listing').options);
+    search.oninput=()=>{
+      const q=search.value.toLowerCase().trim();
+      for(const [i,option] of options.entries()){
+        option.hidden=!option.textContent.toLowerCase().includes(q)&&
+          !entries[i].listing.district.toLowerCase().includes(q);
+      }
+    };
+    $('listing').before(search);
+  }
   await refresh();
   document.querySelector(".focusRequest")?.scrollIntoView({block:"center"});
   setInterval(async()=>{

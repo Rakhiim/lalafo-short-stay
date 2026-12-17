@@ -69,8 +69,9 @@ function cardHtml(card, params) {
     : '<span class="muted small">Выберите даты — покажем итог</span>';
   return `
     <a class="card" href="${link}">
-      <div class="card-photo" style="background-image:url('${esc(l.photos[0])}')">
-        <span class="badge online">⚡ Бронь онлайн</span>
+      <div class="card-photo">
+        <img class="catalogCover" loading="lazy" src="${esc(l.photos[0])}" alt="">
+        <span class="badge online">${l.imported?"Lalafo · демо":"⚡ Бронь онлайн"}</span>
       </div>
       <div class="card-body">
         <div class="price">${l.weekdayPrice.toLocaleString('ru-RU')} сом</div>

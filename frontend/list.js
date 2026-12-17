@@ -10,16 +10,18 @@ const pins=L.layerGroup().addTo(map);
 const colors=['#50df99','#ffda5a','#ff994d'];
 const labels=['Ниже рынка','В рынке','Выше рынка'];
 const initial=getParams();
-let catalog=[],points={},cards=[],selection=null,current={},sequence=0,timer,band=null,chosen=null;
+let catalog=[],points={},cards=[],selection=null,current={},sequence=0,timer,band=null,localCatalog=[];
 const norm=s=>s.toLowerCase().replace(/микрорайон/g,'мкр').replace(/[^а-яёa-z0-9]/g,'');
 const point=c=>points[c.listing.id];
 const distance=(a,b)=>map.distance(a,b)/1000;
 const rate=c=>c.total?Math.round(c.total/c.nights):c.listing.weekdayPrice;
 
+const sortPrice=c=>rate(c)??Infinity;
+
 // k ближайших соседей по размеру, вместимости, расположению и удобствам.
 function estimate(card){
   const l=card.listing;
-  const neighbors=catalog.filter(c=>c.listing.id!==l.id).map(c=>{
+  const neighbors=localCatalog.filter(c=>c.listing.id!==l.id).map(c=>{
     const x=c.listing;
     const d=Math.abs(x.rooms-l.rooms)*5+Math.abs(x.maxGuests-l.maxGuests)+distance(point(c),point(card))*.45+
       Number(x.workspace!==l.workspace)+Number(x.docsForAccounting!==l.docsForAccounting);
@@ -32,20 +34,23 @@ function estimate(card){
   return Math.round(neighbors.reduce((sum,n)=>sum+n.weight*n.price,0)/neighbors.reduce((sum,n)=>sum+n.weight,0));
 }
 function classify(c){
+  if(c.listing.imported){
+    if(!c.fair)return null;
+    if(rate(c)===c.listing.weekdayPrice&&c.listing.imported.band!=null)return c.listing.imported.band;
+  }
   const ratio=rate(c)/(c.fair||rate(c));
   return ratio<.9?0:ratio<=1.1?1:2;
 }
-function draw(fit=true){
+function draw(fit=true,markersOnly=false){
 
   const filtered=cards.filter(c=>band===null||classify(c)===band);
   $('scale').innerHTML=labels.map((s,i)=>`<button type="button" class="${i===band?'active':''}" data-i="${i}"><i style="background:${colors[i]}"></i>${s}</button>`).join('');
   $('scale').querySelectorAll('button').forEach(b=>b.onclick=()=>{band=band===+b.dataset.i?null:+b.dataset.i;draw()});
-  $('count').textContent='Найдено квартир: '+filtered.length;
+  $('count').textContent='Объявлений: '+filtered.length;
   $('facets').querySelector('.full').textContent='Показать квартиры';
-  $('cards').innerHTML=filtered.length?filtered.map(c=>cardHtml(c,current)).join(''):
-    '<div class="box"><h2>Квартир не найдено</h2>Попробуйте соседний район или другие даты. <a href="'+route("index")+'">Сбросить фильтры</a></div>';
+  if(!markersOnly)renderCards(filtered);
   const positions=filtered.map(point);
-  if ($('map').closest('.geo').hidden) return;
+  if ($('map').closest('.geo').hidden){markers.clear();pins.clearLayers();return}
   fitting=true;
   if(selection)positions.push([selection.lat,selection.lon]);
   if(fit)$('cards').scrollTop=0;
@@ -55,33 +60,10 @@ function draw(fit=true){
   pins.clearLayers();
   if(selection)L.circle([selection.lat,selection.lon],{radius:selection.building?1500:2500,color:'#48c6ff',weight:2,fillOpacity:.10}).addTo(pins);
 
-  const groups=new Map();
-  filtered.forEach((c,index)=>{
-    const pos=point(c),l=c.listing,i=classify(c);
-    const row=$('cards').children[index];
-    row.querySelector('.card-body').insertAdjacentHTML('beforeend',`<div class="tagline"><i style="background:${colors[i]}"></i>${labels[i]} · ${esc(l.district)}</div>`);
-    const pixel=map.latLngToLayerPoint(pos);
-    const key=Array.from(groups.keys()).find(k=>Math.abs(k.x-pixel.x)<80 && Math.abs(k.y-pixel.y)<42)||pixel;
-    if(!groups.has(key))groups.set(key,[]);
-    groups.get(key).push({c,row});
-  });
-  for(const group of groups.values()){
-    group.sort((a,b)=>rate(a.c)-rate(b.c));
-    const {c,row}=group[0],idx=classify(c);
-    const html=`<span class="pin" style="background:${colors[idx]}">${group.length>1?'от ':''}${rate(c)}${group.length>1?' ×'+group.length:''}</span>`;
-    const m=L.marker(point(c),{icon:L.divIcon({className:'priceIcon',html,iconSize:[58,38]}),title:labels[idx]+' · '+money(rate(c))}).addTo(pins);
-    m.bindPopup(group.map(({c,row})=>`<a class="popup" href="${esc(row.href)}"><img src="${esc(c.listing.photos[0])}" alt="">
-      <b>${esc(c.listing.title)}</b><br>${money(rate(c))} / ночь · ${labels[classify(c)]}<br>${c.fair?'Оценка '+money(c.fair):''} · Открыть →</a>`).join(''),{maxHeight:260});
-    group.forEach(({row})=>{
-      row.onmouseenter=()=>{m.setZIndexOffset(1000);m.getElement()?.classList.add('hot')};
-      row.onmouseleave=()=>{m.setZIndexOffset(0);m.getElement()?.classList.remove('hot')};
-    });
-    m.on('click',()=>{chosen?.classList.remove('chosen');chosen=row;row.classList.add('chosen');
-});
-  }
+  drawMarkers(filtered);
 }
 let fitting=false;
-map.on('zoomend',()=>{if(!fitting && cards.length)draw(false)});
+map.on('zoomend',()=>{if(!fitting && cards.length)draw(false,true)});
 async function search(){
   const seq=++sequence;
   clearTimeout(timer);
@@ -96,6 +78,8 @@ async function search(){
   try{
     let result=await api('/api/listings?'+qs(params));
     if(seq!==sequence)return;
+    const source=$('source').value;
+    if(source)result=result.filter(c=>Boolean(c.listing.imported)===(source==='lalafo'));
     if(q&&!selection){
       const matches=result.filter(c=>norm(c.listing.district).includes(norm(q))||norm(c.listing.title).includes(norm(q)));
       if(matches.length && (!/\d+\s*$/.test(q)||matches.some(c=>norm(c.listing.district)===norm(q))))result=matches;
@@ -110,17 +94,21 @@ async function search(){
     if(selection){
       if(result.some(c=>!point(c)))points=await api("/api/points");
       const origin=[selection.lat,selection.lon];
-      result=result.filter(c=>distance(point(c),origin)<=(selection.building?1.5:2.5));
+      result=result.filter(c=>c.listing.imported?.area!=='city'&&distance(point(c),origin)<=(selection.building?1.5:2.5));
     }
     if(result.some(c=>!point(c))){
       [catalog,points]=await Promise.all([api('/api/listings'),api('/api/points')]);
       if(seq!==sequence)return;
     }
+    const note=$('sourceNote');
+    note.hidden=!result.some(c=>c.listing.imported);
+    note.textContent='Lalafo · демо. Заявки обрабатываются внутри проекта и не бронируют жильё у реальных владельцев.';
     current=params;
     cards=result;
-    cards.forEach(c=>c.fair=estimate(c));
-    history.replaceState(null,'','?'+qs({...params,q,ui:UI}));
-    if(q && !mapManuallyClosed) setMap(true);
+    localCatalog=catalog.filter(c=>!c.listing.imported);
+    cards.forEach(c=>{c.fair=c.listing.imported?c.listing.imported.fair:estimate(c)});
+    history.replaceState(null,'','?'+qs({...params,q,source,map:$('map').closest('.geo').hidden?'':1,ui:UI}));
+    if((q||initial.map==='1') && !mapManuallyClosed) setMap(true);
     else draw();
   }catch(e){if(seq===sequence)$('error').textContent=e.message}
 }
@@ -148,6 +136,10 @@ let mapManuallyClosed=false;
 function setMap(open){
   if(!open)band=null;
   $('map').closest('.geo').hidden=!open;
+  const url=new URL(location.href);
+  if(open)url.searchParams.set('map','1');
+  else url.searchParams.delete('map');
+  history.replaceState(null,'',url);
   $('mapToggle').setAttribute('aria-pressed',String(open));
   $('mapToggle').querySelector('span').textContent=open?'Скрыть карту':'На карте';
   if(open) map.invalidateSize({pan:false});
@@ -166,14 +158,14 @@ $('filterToggle').onclick=()=>toggleFilters(!$('facets').classList.contains('exp
 $('less').onclick=()=>{$('guests').stepDown();search()};
 $('more').onclick=()=>{$('guests').stepUp();search()};
 $('filters').onsubmit=e=>{e.preventDefault();toggleFilters(false);search()};
-for(const key of ['docs','workspace','near','free','guests','maxPrice','minPrice','checkOut']){
+for(const key of ['source','docs','workspace','near','free','guests','maxPrice','minPrice','checkOut']){
   $(key).onchange=()=>{if($('filters').checkValidity())search()};
 }
 $('filters').addEventListener('invalid',()=>toggleFilters(true),true);
 $('sort').onchange=search;
 $('checkIn').min=$('checkOut').min=iso(today());
 $('checkIn').onchange=()=>{if($('checkIn').value)$('checkOut').min=iso(addDays(parseIso($('checkIn').value),1))};
-for(const k of ['q','checkIn','checkOut','guests','minPrice','maxPrice','sort'])if(initial[k])$(k).value=initial[k];
+for(const k of ['source','q','checkIn','checkOut','guests','minPrice','maxPrice','sort'])if(initial[k])$(k).value=initial[k];
 for(const k of ['docs','workspace'])$(k).checked=initial[k]==='true';
 $('near').checked=initial.maxKm==='2';$('free').checked=initial.onlyAvailable!=='false';
 Promise.all([api('/api/listings'),api('/api/points')]).then(data=>{

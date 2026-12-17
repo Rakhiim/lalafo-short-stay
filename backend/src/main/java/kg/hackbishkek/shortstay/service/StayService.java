@@ -186,7 +186,7 @@ public class StayService {
         expireOverdue();
         Booking b = booking(bookingId);
         Listing l = listings.get(b.listingId());
-        boolean confirmed = b.status() == BookingStatus.CONFIRMED;
+        boolean confirmed = b.status() == BookingStatus.CONFIRMED && l.imported()==null;
         long secondsLeft = b.status() == BookingStatus.PENDING
                 ? Math.max(0, Duration.between(Instant.now(), b.expiresAt()).getSeconds()) : 0;
         return new BookingView(b.id(), b.status(), secondsLeft, b,
@@ -285,7 +285,7 @@ public class StayService {
         }
         Listing updated = new Listing(l.id(), l.title(), l.district(), l.rooms(), l.maxGuests(), wd, we,
                 l.docsForAccounting(), l.workspace(), l.distanceKm(), l.walkMinutes(), l.hostName(),
-                l.photos(), l.amenities(), l.profile());
+                l.photos(), l.amenities(), l.profile(), l.imported());
         listings.put(l.id(), updated);
         persist();
         return updated;
@@ -467,7 +467,7 @@ public class StayService {
         if (workspace) amenities.add("Рабочий стол и стул");
         if (docs) amenities.add("Чек и акт для бухгалтерии");
         listings.put(id, new Listing(id, title, district, rooms, maxGuests, weekday, weekend, docs, workspace,
-                km, walk, host, photos, List.copyOf(amenities), null));
+                km, walk, host, photos, List.copyOf(amenities), null, null));
         addresses.put(id, address);
         hostPhones.put(id, hostPhone);
         hostBlocked.put(id, new HashSet<>());
@@ -604,6 +604,28 @@ public class StayService {
                     kg.hackbishkek.shortstay.repository.UserRepository users) {
         initStore(jdbc, mapper, demo);
         if (demo && !email.isBlank()) assignDemoHomes(email, users);
+        if (demo) {
+            var account = users.findByEmailIgnoreCase("admin@g");
+            if (account.isPresent()) importCatalog(account.get().getId());
+            else org.slf4j.LoggerFactory.getLogger(StayService.class).warn("Demo catalog owner not found");
+        }
+    }
+
+    // Не перезаписываем изменения владельца, блокировки, скрытые и удалённые объявления.
+    synchronized void importCatalog(long ownerId) {
+        int added = 0;
+        for (var item : DemoCatalog.read(json)) {
+            Listing listing = item.listing();
+            long id = listing.id();
+            if (listings.containsKey(id)) continue;
+            listings.put(id, listing);
+            homes.put(id, new Home(ownerId, item.place(), ""));
+            addresses.put(id, item.place().name());
+            hostBlocked.put(id, new HashSet<>());
+            added++;
+        }
+        if (added > 0) persist();
+        org.slf4j.LoggerFactory.getLogger(StayService.class).info("Demo catalog: {} added", added);
     }
 
     private void assignDemoHomes(String email,
@@ -723,12 +745,15 @@ public class StayService {
     public synchronized Map<Long,List<Double>> points(){
         Map<Long,List<Double>> result=new HashMap<>();
         homes.forEach((id,h)->{
-            if(visible(id)) result.put(id,List.of(Math.round(h.place.lat()*200)/200d,Math.round(h.place.lon()*200)/200d));
+            if (!visible(id)) return;
+            if (listings.get(id).imported()!=null && h.place.id().startsWith("lalafo-"))
+                result.put(id,List.of(h.place.lat(),h.place.lon()));
+            else result.put(id,List.of(Math.round(h.place.lat()*200)/200d,Math.round(h.place.lon()*200)/200d));
         });
         return result;
     }
     public synchronized Listing edit(Edit r,long uid,String name,String phone,GeoService geo){
-        long id=r.id==null ? listings.keySet().stream().mapToLong(Long::longValue).max().orElse(0)+1 : r.id;
+        long id=r.id==null ? listings.values().stream().filter(l->l.imported()==null).mapToLong(Listing::id).max().orElse(0)+1 : r.id;
         if(r.id!=null) owner(id,uid);
         if(clean(r.title).length()<4 || clean(r.title).length()>120 || clean(r.district).length()<2 ||
             clean(r.district).length()>60 || r.rooms<1 || r.rooms>20 || r.maxGuests<1 || r.maxGuests>30 ||
@@ -760,7 +785,7 @@ public class StayService {
         if(r.docsForAccounting) amenities.add("Документы для бухгалтерии");
         Listing l=new Listing(id,clean(r.title),clean(r.district),r.rooms,r.maxGuests,r.weekdayPrice,r.weekendPrice,
             r.docsForAccounting,r.workspace,km,(int)Math.ceil(km*13),name,
-            photo.isEmpty() ? (r.id==null ? List.of("/flats/0.jpg") : listings.get(id).photos()) : List.of(photo),List.copyOf(amenities),r.profile);
+            photo.isEmpty() ? (r.id==null ? List.of("/flats/0.jpg") : listings.get(id).photos()) : List.of(photo),List.copyOf(amenities),r.profile, r.id==null ? null : listings.get(id).imported());
         listings.put(id,l);
         homes.put(id,new Home(uid,place,clean(r.details),old!=null && old.hidden,false));
         addresses.put(id,place.name()+(clean(r.details).isEmpty()?"":", "+clean(r.details)));

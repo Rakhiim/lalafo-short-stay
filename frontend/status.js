@@ -25,7 +25,7 @@ function summary() {
     <div class="line"><span>Даты</span><b>${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)}</b></div>
     <div class="line"><span>Ночей</span><b>${b.nights}</b></div>
     <div class="line"><span>Гости</span><b>${b.guests}</b></div>
-    <div class="line"><span>Оплата</span><b>при заселении</b></div>
+    <div class="line"><span>Оплата</span><b>${l.imported?'не требуется (демо)':'при заселении'}</b></div>
     ${b.needDocs ? '<span class="pill blue">📄 Документы для бухгалтерии</span>' : ''}
     ${data.address ? `<div class="line" style="margin-top:8px"><span>📍 Адрес</span><b>${esc(data.address)}<br><a target="_blank" rel="noopener noreferrer" href="https://2gis.kg/bishkek/search/${encodeURIComponent(data.house)}">Открыть в 2ГИС ↗</a></b></div>
       <div class="line"><span>📞 Хозяин</span><b>${esc(data.hostPhone)}</b></div>` : ''}
@@ -60,6 +60,11 @@ function draw() {
       <div class="actions">${back}</div>`,
   };
   $('card').innerHTML = views[s]();
+  if(data.listing.listing.imported){
+    $('card').querySelector('a[href^="tel:"]')?.remove();
+    $('card').querySelector('h1').prepend('Демо · ');
+    if(s==='CONFIRMED')$('card').querySelector('h1 + p').textContent='Бронь действует только в проекте. Реального заселения нет.';
+  }
   const actions=$('card').querySelector('.actions');
   if(actions) actions.insertAdjacentHTML('beforeend',chatLink(code,false,data.ownListing));
   else $('card').insertAdjacentHTML('beforeend','<div class="actions">'+chatLink(code,false,data.ownListing)+'</div>');

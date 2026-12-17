@@ -20,6 +20,32 @@ class MarketplaceTest {
         return service;
     }
 
+    @Test void importsStayBookableAndRememberTheirOwnerAfterRestart() {
+        var s = open();
+        s.importCatalog(42);
+        assertEquals(1224, s.owned(42).size());
+        long id = 119158541L;
+        assertEquals(id, s.listing(id).imported().sourceId());
+        assertTrue(s.points().containsKey(id));
+        var date = LocalDate.now(StayService.BISHKEK).plusDays(8);
+        var req = new BookingRequest(id, date, date.plusDays(2), 1, "Гость", "0700123456", "", false);
+        assertThrows(ResponseStatusException.class, () -> s.request(req,42));
+        var first = s.request(req,9);
+        assertEquals(first.id(), s.mine(42,true).get(0).id());
+        assertThrows(ResponseStatusException.class, () -> s.host(first.id(),9));
+        s.host(first.id(),42);
+        s.decline(first.id());
+        assertTrue(s.quote(id,date,date.plusDays(2)).available());
+        var second = s.request(req,9);
+        s.confirm(second.id());
+        var restored = open();
+        restored.importCatalog(42);
+        assertEquals(1224, restored.owned(42).size());
+        assertEquals(BookingStatus.CONFIRMED,restored.view(second.id()).status());
+        assertFalse(restored.quote(id,date,date.plusDays(2)).available());
+        assertNull(restored.view(second.id()).hostPhone());
+    }
+
     @Test void priceRangeAppliesToEveryNight() {
         var s = open();
         var start = LocalDate.now(StayService.BISHKEK).plusDays(70);

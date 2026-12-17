@@ -27,6 +27,17 @@ async function init() {
     + `<span class="pill">до ${l.maxGuests} гостей</span>`;
   $('host').innerHTML = `<span class="avatar">${esc(l.hostName.slice(0,1))}</span><div><b>${esc(l.hostName)} · арендодатель</b><div class="small" style="color:var(--green-dark)">✓ Отвечает в течение 1 часа</div></div><span class="muted small">Телефон и адрес — после подтверждения</span>`;
   $('near').innerHTML = `<div>📍 <b>${String(l.distanceKm).replace('.', ',')} км до центра</b><div class="muted small">${l.walkMinutes} мин пешком · ${esc(l.district)}</div></div>`;
+  if(l.imported){
+    const src=l.imported;
+    $('host').textContent='Демо-арендодатель · заявки обрабатываются на этом сайте';
+    $('locationHint').textContent=src.area==='city'?'Общая точка Бишкека. Адрес не указан.':
+      src.area==='district'?'Примерное расположение в районе':'Примерное расположение';
+    const notes=['Демо-бронирование. Реального заселения и оплаты нет.'];
+    if(src.archived)notes.push('Исходное объявление снято с публикации.');
+    if(src.estimatedPrice)notes.push('Установлен демонстрационный тариф.');
+    if(src.estimatedGuests)notes.push('Вместимость указана для демонстрации.');
+    document.querySelector('aside .note').textContent=notes.join(' ');
+  }
   showProfile(l);
   $('sidePrice').textContent = l.weekdayPrice.toLocaleString('ru-RU') + ' сом';
   $('sideSub').textContent = '/ сутки, выходные ' + l.weekendPrice.toLocaleString('ru-RU');
@@ -169,7 +180,7 @@ function showProfile(l){
   if(profile.children)chips.push('Можно с детьми');
   $('amen').innerHTML=chips.map(a=>'<span>✓ '+esc(a)+'</span>').join('');
   $('profile').innerHTML=Object.entries(profileGroups).map(([title,rows])=>{
-    const facts=title==='О квартире'?[['Количество комнат',l.rooms]]:
+    const facts=title==='О квартире'?[['Количество комнат',l.rooms||null]]:
       [['Максимум гостей',l.maxGuests],['Отчётные документы',l.docsForAccounting]];
     for(const [key,label] of rows)facts.push([label,profile[key]]);
     return '<h2>'+title+'</h2><dl>'+facts.filter(([,v])=>v!=null&&v!=='').map(([label,v])=>{
@@ -191,7 +202,7 @@ async function showMap(id){
     L.circle(point,{radius:350,color:'#009d62',fillOpacity:.17,weight:2}).addTo(map);
   }catch{
     $('homeMap').hidden=true;
-    $('locationHint').textContent='Карта недоступна. Точный адрес после подтверждения.';
+    $('locationHint').textContent='Карта недоступна.';
   }
 }
 

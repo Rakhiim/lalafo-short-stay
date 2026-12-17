@@ -9,6 +9,10 @@ async function init() {
   if (!p.id || !p.checkIn || !p.checkOut) { location.href = route('index'); return; }
   $('back').href = route('listing',p);
   listing = await api('/api/listings/' + p.id);
+  if(listing.imported){
+    document.querySelector('h1').textContent='Демо-заявка на бронь';
+    document.querySelector('#form .note').textContent='Заявку и ваши контактные данные увидит демо-арендодатель проекта. Бронь действует только внутри сайта, без реального заселения и оплаты.';
+  }
   const q = await api(`/api/listings/${p.id}/quote?checkIn=${p.checkIn}&checkOut=${p.checkOut}`);
   $('dates').textContent = `${fmtRange(p.checkIn, p.checkOut)} (${q.nights} ${nightsWord(q.nights)})`;
   $('guestsLbl').textContent = p.guests || 1;

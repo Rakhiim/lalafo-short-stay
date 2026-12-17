@@ -20,8 +20,13 @@ public record Listing(
         int walkMinutes,
         String hostName,
         List<String> photos,
-        List<String> amenities, Listing.Profile profile
+        List<String> amenities,
+        Listing.Profile profile,
+        ImportInfo imported
 ) {
+    public record ImportInfo(long sourceId, String area, Integer fair, Integer band,
+                             boolean archived, boolean estimatedPrice, boolean estimatedGuests) {}
+
     public record Profile(Integer area, String beds, String floor, String view, Integer deposit,
                           String checkIn, String checkOut, Boolean children, Boolean pets,
                           Boolean smoking, Boolean parties, Boolean contactless, Boolean monthly,

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Квартиры посуточно в Бишкеке · lalafo</title>
-<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=12"></head>
+<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=15"></head>
 <body class="browse"><main class="wrap">
 <form id="filters">
 <div class="finder">
@@ -15,6 +15,9 @@
 <div class="explore">
 <button type="button" id="filterToggle" aria-controls="facets" aria-expanded="false">Фильтры</button>
 <aside class="facets box" id="facets">
+<label>Источник<select id="source">
+<option value="">Все объявления</option><option value="online">Собственные объявления сайта</option>
+<option value="lalafo">Lalafo · демо</option></select></label>
 <h2>Даты поездки</h2>
 <div class="trip"><label>Заезд<input type="date" id="checkIn"></label><label>Выезд<input type="date" id="checkOut"></label></div>
 <label class="switch"><span>Свободно на мои даты<small>Скрыть занятые</small></span><input id="free" type="checkbox" checked></label>
@@ -32,7 +35,10 @@
 <select aria-label="Сортировка" id="sort"><option value="price">Сначала дешевле</option><option value="distance">Ближе к центру</option></select>
 <button id="mapToggle" type="button" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>На карте</span></button></div>
 <section class="geo" hidden><div id="map"></div><div class="scale" id="scale"></div>
-<div class="small muted">До подтверждения показан район дома. Оценка цены по похожим квартирам в каталоге.</div></section>
-<div id="cards" class="cards"></div></section>
+<div class="small muted">Расположение примерное. Общие точки города и районов отмечены в карточках. Оценка цены показана при наличии данных.</div></section>
+<p class="small muted" id="sourceNote" hidden></p>
+<div id="cards" class="cards"></div>
+<button type="button" id="showMore" class="ghost full" hidden>Показать ещё</button></section>
 </div></form></main>
-<script src="vendor/leaflet.js"></script><script src="config.js"></script><script src="common.js?v=12"></script><script src="list.js?v=13"></script></body></html>
+
+<script src="vendor/leaflet.js"></script><script src="config.js"></script><script src="common.js?v=15"></script><script src="catalog.js?v=15"></script><script src="list.js?v=15"></script></body></html>

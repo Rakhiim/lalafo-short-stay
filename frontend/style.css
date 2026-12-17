@@ -536,3 +536,12 @@ h2{font-size:21px}
  .listing-grid:has(#dates) .photos{order:-2}
  .listing-grid:has(#dates) aside{order:-1}
 }
+
+.card-photo img.catalogCover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+#sourceNote{margin:8px 0 14px;line-height:1.45}
+#showMore{margin:18px 0}
+#places.choices{max-height:320px;overflow:auto}
+
+.clusterHead{display:flex;align-items:center;justify-content:space-between;font-weight:600;background:white;padding:6px 0;position:sticky;top:0;margin-bottom:8px}
+.clusterHead button,.leaflet-popup-content button.ghost{font-size:13px;padding:6px 8px;border-radius:8px}
+.leaflet-popup-content .popup+.popup{border-top:1px solid var(--line);padding-top:10px}
