@@ -213,8 +213,11 @@ public class StayService {
     public synchronized Booking cancelByGuest(String bookingId) {
         expireOverdue();
         Booking b = booking(bookingId);
-        if (b.status() != BookingStatus.PENDING) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Отменить можно только заявку, которая ждёт ответа");
+        if (b.status()==BookingStatus.CONFIRMED) {
+            if (LocalDate.now(BISHKEK).isAfter(b.checkIn().minusDays(2)))
+                throw bad("Отмена возможна не позднее чем за два календарных дня до заезда (Бишкек)");
+        } else if (b.status()!=BookingStatus.PENDING) {
+            throw bad("Эту бронь уже нельзя отменить");
         }
         Booking updated = save(b.withStatus(BookingStatus.CANCELLED));
         notifier.cancelledByGuest(updated, listing(b.listingId()));
@@ -484,7 +487,9 @@ public class StayService {
             this(owner, place, details, false, false);
         }
     }
-    public record Line(boolean host, String text, Instant time) {}
+    public record Attachment(String id, String name, String type, int size) {}
+    public record Line(boolean host, String text, Instant time, Attachment file) {}
+    public record Conversation(String code, ChatInfo room, BookingStatus status, Line last, Instant updated) {}
     private static final Set<String> REVIEW_TAGS = Set.of("clean", "photo", "wifi", "desk", "docs", "fast", "quiet");
     public record Review(int stars, String text, long listingId, Set<String> tags) {
         public Review(int stars, String text, long listingId) { this(stars, text, listingId, Set.of()); }
@@ -581,6 +586,8 @@ public class StayService {
         db=jdbc;
         json=mapper;
         db.execute("create table if not exists stay_state (id integer primary key, payload text not null)");
+        db.execute("create table if not exists stay_favorites (uid bigint, listing_id bigint, added bigint not null, primary key(uid,listing_id))");
+        db.execute("create table if not exists stay_files (id varchar(36) primary key, booking_id varchar(32) not null, content bytea not null)");
         var rows=db.queryForList("select payload from stay_state where id=1",String.class);
         if(!rows.isEmpty()){
             snapshot=rows.get(0);
@@ -811,7 +818,75 @@ public class StayService {
         return new ChatInfo(host, sameParticipant(b), b.guestName(), l.hostName(), l.id(), l.title(), b.checkIn(), b.checkOut());
     }
 
+    public synchronized List<Listing> favorites(long uid) {
+        return db.queryForList("select listing_id from stay_favorites where uid=? order by added desc",Long.class,uid)
+            .stream().filter(this::visible).map(listings::get).toList();
+    }
+
+    public synchronized void favorite(long uid,long id,boolean add) {
+        if (add) {
+            listing(id);
+            if (db.queryForList("select listing_id from stay_favorites where uid=? and listing_id=?",Long.class,uid,id).isEmpty())
+                db.update("insert into stay_favorites(uid,listing_id,added) values(?,?,?)",uid,id,System.currentTimeMillis());
+        } else db.update("delete from stay_favorites where uid=? and listing_id=?",uid,id);
+    }
+
+    public synchronized List<Conversation> conversations(long uid) {
+        expireOverdue();
+        return bookings.values().stream()
+            .filter(b -> homes.get(b.listingId()).owner==uid || Long.valueOf(uid).equals(guestsByCode.get(b.id())))
+            .map(b -> {
+                var lines = chats.getOrDefault(b.id(), List.of());
+                Line last = lines.isEmpty() ? null : lines.get(lines.size()-1);
+                return new Conversation(b.id(),chatInfo(b.id(),uid),b.status(),last,last==null?b.createdAt():last.time());
+            }).sorted(Comparator.comparing(Conversation::updated).reversed()).toList();
+    }
+
+    public synchronized List<Line> upload(String code,long uid,String caption,String name,byte[] bytes) {
+        require(!chatInfo(code,uid).readOnly());
+        if (bytes.length==0 || bytes.length>5*1024*1024) throw bad("Размер файла от 1 байта до 5 МБ");
+        if (name==null || name.length()>140 || !name.matches("[\\p{L}\\p{N} _().,+-]+[.][A-Za-z0-9]+"))
+            throw bad("Переименуйте файл, оставив буквы, цифры, пробелы и дефисы");
+        String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(java.util.Locale.ROOT);
+        String type=switch(ext){
+            case "png" -> "image/png";
+            case "jpg","jpeg" -> "image/jpeg";
+            case "webp" -> "image/webp";
+            case "pdf","txt","docx","xlsx","csv" -> "application/octet-stream";
+            default -> throw bad("Поддерживаются JPG, PNG, WebP, PDF, TXT, DOCX, XLSX и CSV");
+        };
+        String signature=java.util.HexFormat.of().formatHex(bytes,0,Math.min(12,bytes.length));
+        boolean valid=switch(ext){
+            case "png" -> signature.startsWith("89504e470d0a1a0a");
+            case "jpg","jpeg" -> signature.startsWith("ffd8ff");
+            case "webp" -> signature.matches("52494646.{8}57454250");
+            case "pdf" -> signature.startsWith("25504446");
+            case "docx","xlsx" -> signature.startsWith("504b0304");
+            default -> true;
+        };
+        if (!valid) throw bad("Содержимое файла не соответствует расширению");
+        var file=new Attachment(java.util.UUID.randomUUID().toString(),name,type,bytes.length);
+        String key=booking(code).id();
+        db.update("insert into stay_files(id,booking_id,content) values(?,?,?)",file.id(),key,bytes);
+        try {
+            return writeLine(key,uid,clean(caption),file);
+        } catch(RuntimeException e) {
+            db.update("delete from stay_files where id=?",file.id());
+            throw e;
+        }
+    }
+
+    public synchronized byte[] download(String code,long uid,String id) {
+        chatInfo(code,uid);
+        String key=booking(code).id();
+        require(chats.getOrDefault(key,List.of()).stream().anyMatch(m->m.file()!=null && m.file().id().equals(id)));
+        return db.queryForObject("select content from stay_files where booking_id=? and id=?",byte[].class,key,id);
+    }
+
     public synchronized List<Line> chat(String code,long uid,String message){
+        return writeLine(code,uid,message,null);
+    }
+    private List<Line> writeLine(String code,long uid,String message,Attachment file){
         Booking b=booking(code);
         code=b.id();
         boolean isHost=homes.get(b.listingId()).owner==uid;
@@ -820,8 +895,9 @@ public class StayService {
         if(message!=null){
             require(!sameParticipant(b));
             String value=clean(message);
-            if(value.isEmpty()||value.length()>1000) throw bad("Сообщение от 1 до 1000 символов");
-            lines.add(new Line(isHost,value,Instant.now()));
+            if((value.isEmpty()&&file==null)||value.length()>1000) throw bad("Сообщение от 1 до 1000 символов");
+            lines.add(new Line(isHost,value,Instant.now(),file));
+            if(value.isEmpty())value="Файл · "+file.name();
             long recipient = isHost ? guestsByCode.get(code) : homes.get(b.listingId()).owner;
             String preview = value.codePointCount(0,value.length()) <= 90 ? value :
                     value.substring(0,value.offsetByCodePoints(0,90)) + "…";

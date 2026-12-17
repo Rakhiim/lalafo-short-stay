@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Квартиры посуточно в Бишкеке · lalafo</title>
-<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=15"></head>
+<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=16"></head>
 <body class="browse"><main class="wrap">
 <form id="filters">
 <div class="finder">
@@ -24,6 +24,25 @@
 <h2>Цена за ночь</h2>
 <div class="two"><input aria-label="Цена от, сом" type="number" id="minPrice" min="0" placeholder="От, сом"><input aria-label="Цена до, сом" type="number" id="maxPrice" min="1" placeholder="До, сом"></div>
 <div class="guestRow"><label for="guests">Гости</label><div class="stepper"><button type="button" id="less" aria-label="Уменьшить число гостей">−</button><input type="number" id="guests" min="1" max="30" value="1" required><button type="button" id="more" aria-label="Увеличить число гостей">+</button></div></div>
+<h2>О квартире</h2>
+<label>Количество комнат<select id="rooms"><option value="">Любое</option><option value="1">1 комната</option><option value="2">2 комнаты</option><option value="3">3 комнаты</option><option value="4">4 и больше</option></select></label>
+<label>Минимальная площадь, м²<input id="area" type="number" min="1" max="10000" placeholder="От"></label>
+<details id="amenityGroup"><summary>Удобства</summary>
+<label class="check"><input type="checkbox" id="wifi">Wi-Fi или интернет</label>
+<label class="check"><input type="checkbox" id="ac">Кондиционер</label>
+<label class="check"><input type="checkbox" id="washing">Стиральная машина</label>
+<label class="check"><input type="checkbox" id="linen">Постельное бельё</label>
+<label class="check"><input type="checkbox" id="parking">Парковка</label>
+<label>Свои условия<input type="search" id="keywords" maxlength="120" placeholder="Балкон, утюг"></label>
+<small class="muted">Через запятую. Ищем все слова в названии, описании и удобствах.</small>
+</details>
+<details id="ruleGroup"><summary>Условия проживания</summary>
+<label class="check"><input type="checkbox" id="children">Можно с детьми</label>
+<label class="check"><input type="checkbox" id="pets">Можно с животными</label>
+<label class="check"><input type="checkbox" id="contactless">Бесконтактное заселение</label>
+<label class="check"><input type="checkbox" id="noDeposit">Без залога</label>
+<label class="check"><input type="checkbox" id="withPhoto">Только с фото</label>
+</details>
 <h2>Для командировки</h2>
 <label class="check"><input id="docs" type="checkbox">Документы для бухгалтерии</label>
 <label class="check"><input id="workspace" type="checkbox">Рабочее место</label>
@@ -41,4 +60,4 @@
 <button type="button" id="showMore" class="ghost full" hidden>Показать ещё</button></section>
 </div></form></main>
 
-<script src="vendor/leaflet.js"></script><script src="config.js"></script><script src="common.js?v=15"></script><script src="catalog.js?v=15"></script><script src="list.js?v=15"></script></body></html>
+<script src="vendor/leaflet.js"></script><script src="config.js"></script><script src="common.js?v=16"></script><script src="catalog.js?v=16"></script><script src="list.js?v=16"></script></body></html>

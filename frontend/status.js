@@ -73,10 +73,17 @@ function draw() {
     const subtitle=$('card').querySelector('h1 + p');
     if(subtitle && s==='CONFIRMED')subtitle.textContent='Бронь оформлена до передачи квартиры в ваш кабинет.';
   }else if(s==='CONFIRMED') reviewForm();
-  if (s === 'PENDING') $('cancel').onclick = cancel;
+  if(s==='CONFIRMED'&&!data.ownListing){
+    const limit=addDays(parseIso(b.checkIn),-2);
+    const open=limit>=today();
+    actions.insertAdjacentHTML('beforeend',open?'<button class="ghost-pink" id="cancel">Отменить бронь</button>':'');
+    actions.insertAdjacentHTML('afterend','<p class="small muted">'+(open?'Отмена доступна до конца дня ':'Срок отмены истёк. Последний день отмены — ')+fmtDate(limit)+' по Бишкеку.</p>');
+  }
+  if($('cancel'))$('cancel').onclick=cancel;
 }
 
 async function cancel() {
+  if(data.status==='CONFIRMED'&&!confirm('Отменить подтверждённую бронь? Даты сразу станут доступны другим гостям.'))return;
   try { await api(`/api/bookings/${code}/cancel`, { method: 'POST' }); window.dispatchEvent(new Event('booking-changed')); load(); }
   catch (e) { alert(e.message); }
 }

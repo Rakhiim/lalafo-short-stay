@@ -41,6 +41,32 @@ function classify(c){
   const ratio=rate(c)/(c.fair||rate(c));
   return ratio<.9?0:ratio<=1.1?1:2;
 }
+const facilities={
+  wifi:/wifi|интернет/, ac:/кондиционер/, washing:/стиральн/, linen:/постельноебелье/,parking:/парковк/
+};
+const rules=['children','pets','contactless'];
+const toggles=[...Object.keys(facilities),...rules,'noDeposit','withPhoto'];
+const typed=['rooms','area','keywords'];
+const normalizeText=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');
+function extraParams(){
+  const params={};
+  for(const key of typed)params[key]=$(key).value.trim();
+  for(const key of toggles)if($(key).checked)params[key]=true;
+  return params;
+}
+function matchesExtra(l,f){
+  const p=l.profile||{};
+  if(f.rooms&&(f.rooms==='4'?l.rooms<4:l.rooms!==Number(f.rooms)))return false;
+  if(f.area&&!(p.area>=Number(f.area)))return false;
+  if(rules.some(k=>f[k]&&p[k]!==true))return false;
+  if(f.noDeposit&&p.deposit!==0)return false;
+  if(f.withPhoto&&!l.photos.some(src=>src!=='/flats/placeholder.svg'&&src!=='/flats/0.jpg'))return false;
+  const amenities=normalizeText([l.title,...(l.amenities||[])].join(' '));
+  if(Object.entries(facilities).some(([k,re])=>f[k]&&!re.test(amenities)))return false;
+  const text=amenities+normalizeText([p.description,p.view,p.beds].join(' '));
+  return f.keywords.split(',').map(normalizeText).every(word=>text.includes(word));
+}
+
 function draw(fit=true,markersOnly=false){
 
   const filtered=cards.filter(c=>band===null||classify(c)===band);
@@ -78,7 +104,8 @@ async function search(){
   try{
     let result=await api('/api/listings?'+qs(params));
     if(seq!==sequence)return;
-    const source=$('source').value;
+    const source=$('source').value,extra=extraParams();
+    result=result.filter(c=>matchesExtra(c.listing,extra));
     if(source)result=result.filter(c=>Boolean(c.listing.imported)===(source==='lalafo'));
     if(q&&!selection){
       const matches=result.filter(c=>norm(c.listing.district).includes(norm(q))||norm(c.listing.title).includes(norm(q)));
@@ -107,7 +134,7 @@ async function search(){
     cards=result;
     localCatalog=catalog.filter(c=>!c.listing.imported);
     cards.forEach(c=>{c.fair=c.listing.imported?c.listing.imported.fair:estimate(c)});
-    history.replaceState(null,'','?'+qs({...params,q,source,map:$('map').closest('.geo').hidden?'':1,ui:UI}));
+    history.replaceState(null,'','?'+qs({...params,...extra,q,source,map:$('map').closest('.geo').hidden?'':1,ui:UI}));
     if((q||initial.map==='1') && !mapManuallyClosed) setMap(true);
     else draw();
   }catch(e){if(seq===sequence)$('error').textContent=e.message}
@@ -158,15 +185,18 @@ $('filterToggle').onclick=()=>toggleFilters(!$('facets').classList.contains('exp
 $('less').onclick=()=>{$('guests').stepDown();search()};
 $('more').onclick=()=>{$('guests').stepUp();search()};
 $('filters').onsubmit=e=>{e.preventDefault();toggleFilters(false);search()};
-for(const key of ['source','docs','workspace','near','free','guests','maxPrice','minPrice','checkOut']){
+for(const key of [...typed,...toggles,'source','docs','workspace','near','free','guests','maxPrice','minPrice','checkOut']){
   $(key).onchange=()=>{if($('filters').checkValidity())search()};
 }
 $('filters').addEventListener('invalid',()=>toggleFilters(true),true);
 $('sort').onchange=search;
 $('checkIn').min=$('checkOut').min=iso(today());
 $('checkIn').onchange=()=>{if($('checkIn').value)$('checkOut').min=iso(addDays(parseIso($('checkIn').value),1))};
-for(const k of ['source','q','checkIn','checkOut','guests','minPrice','maxPrice','sort'])if(initial[k])$(k).value=initial[k];
-for(const k of ['docs','workspace'])$(k).checked=initial[k]==='true';
+for(const k of [...typed,'source','q','checkIn','checkOut','guests','minPrice','maxPrice','sort'])if(initial[k])$(k).value=initial[k];
+for(const k of [...toggles,'docs','workspace'])$(k).checked=initial[k]==='true';
+for(const group of document.querySelectorAll('.facets details')){
+  group.open=Array.from(group.querySelectorAll('input')).some(input=>input.type==='checkbox'?input.checked:input.value);
+}
 $('near').checked=initial.maxKm==='2';$('free').checked=initial.onlyAvailable!=='false';
 Promise.all([api('/api/listings'),api('/api/points')]).then(data=>{
   [catalog,points]=data;search();

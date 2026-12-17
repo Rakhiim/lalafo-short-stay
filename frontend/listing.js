@@ -21,6 +21,7 @@ async function init() {
   $('photos').innerHTML = l.photos.map(u => `<div style="background-image:url('${esc(u)}')"></div>`).join('');
   $('price').innerHTML = `${l.weekdayPrice.toLocaleString('ru-RU')} сом <span class="muted small">/ сутки · выходные ${l.weekendPrice.toLocaleString('ru-RU')}</span>`;
   $('title').textContent = l.title;
+  $('savePlace').innerHTML=favoriteButton(l.id,true);
   $('tags').innerHTML = `<span class="pill ok">⚡ Бронь онлайн</span>`
     + (l.docsForAccounting ? '<span class="pill blue">📄 Документы для бухгалтерии</span>' : '')
     + (l.workspace ? '<span class="pill">💻 Рабочее место</span>' : '')
@@ -170,6 +171,10 @@ async function loadReviews(id){
       <div>${reviewStars(avg)}<small>${count} · только после брони</small></div></div>${bars}</div>
       <div class="reviewInfo"><span aria-hidden="true">ⓘ</span><div>Отзывы оставляют только гости с подтверждённой бронью на Lalafo.<br>Одна бронь — один отзыв.</div></div></div>
       ${cards||'<p class="reviewEmpty">У этой квартиры пока нет отзывов.</p>'}`);
+    if(!n){panel.querySelector('.reviewGrid').remove();$('reviewsHeading').textContent='Отзывы'}
+    panel.querySelector('.reviewEmpty')?.remove();
+    panel.insertAdjacentHTML('beforeend',sampleReviews(id));
+    if(!n)$('reviewJump').textContent='Отзывы · 3 примера';
     if(location.hash==='#reviews')panel.scrollIntoView();
   }catch{panel.insertAdjacentHTML('beforeend','<p>Не удалось загрузить отзывы. Обновите страницу.</p>')}
 }
@@ -227,3 +232,26 @@ $('mTotal').parentElement.onclick=()=>{
   $('dates').scrollIntoView({block:'center'});
   $('calendar').showPopover();
 };
+
+function sampleReviews(id){
+  const examples=[
+    ['Айдана',5,'Приехали вечером. Хозяин заранее написал, где забрать ключи, и мы быстро заселились.'],
+    ['Тимур',4,'В комнате чисто, постель свежая. С открытым окном утром слышно улицу.'],
+    ['Алина',5,'Провели здесь выходные. До остановки дошли за несколько минут, рядом нашли хорошее кафе.'],
+    ['Нурбек',5,'Сразу узнал дом по фотографии. В квартире всё было готово к нашему приезду.'],
+    ['Дарья',4,'Удобно остановиться на пару ночей. На кухне хватило посуды для завтрака, только штопор не нашли.'],
+    ['Арсен',5,'Задержались в дороге почти на час. Написал хозяину в чат и без проблем договорился о позднем заезде.'],
+    ['София',4,'Спать было удобно. Для чтения вечером хотелось бы светильник у кровати.'],
+    ['Бакыт',5,'Остановился на время командировки. Вечером спокойно поработал, а утром быстро добрался до встречи.'],
+    ['Элина',5,'Ездили вдвоём на три дня. Понравилось, что в прихожей много места для чемоданов.'],
+    ['Максим',4,'Всё аккуратно, в ванной были полотенца. В первый раз не сразу нашли нужный подъезд.'],
+    ['Асел',5,'Заселились вовремя. Хозяин подсказал, где рядом купить продукты, и быстро отвечал на вопросы.'],
+    ['Илья',5,'Уезжали рано утром. Заранее уточнили порядок выезда и успели на автобус без спешки.']
+  ];
+  const cards=[0,1,2].map(i=>{
+    const [name,stars,text]=examples[(id+i*(id%2?5:7))%examples.length];
+    return `<article class="guestReview"><div class="reviewBy"><span class="avatar">${name[0]}</span>
+      <div><b>${name}</b><small>Демо-отзыв</small></div>${reviewStars(stars)}</div><p>${text}</p></article>`;
+  });
+  return '<section class="demoReviews"><h3>Примеры отзывов</h3><div class="muted small">Вымышленные примеры для демонстрации. В рейтинг не входят.</div>'+cards.join('')+'</section>';
+}

@@ -94,6 +94,35 @@ public class StayController {
         return service.markRead(actor().id, ids);
     }
 
+    @GetMapping("/favorites")
+    public Object favorites(){return service.favorites(actor().id);}
+    @PutMapping("/favorites/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void favorite(@PathVariable long id){service.favorite(actor().id,id,true);}
+    @DeleteMapping("/favorites/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unfavorite(@PathVariable long id){service.favorite(actor().id,id,false);}
+
+    @GetMapping("/chats")
+    public Object conversations(){return service.conversations(actor().id);}
+
+    @PostMapping("/bookings/{code}/chat/files")
+    public Object upload(@PathVariable String code,
+                         @RequestParam org.springframework.web.multipart.MultipartFile file,
+                         @RequestParam(defaultValue="") String text) throws java.io.IOException {
+        return service.upload(code,actor().id,text,file.getOriginalFilename(),file.getBytes());
+    }
+
+    @GetMapping("/bookings/{code}/chat/files/{fileId}")
+    public org.springframework.http.ResponseEntity<byte[]> download(@PathVariable String code,@PathVariable String fileId){
+        return org.springframework.http.ResponseEntity.ok()
+                .header("Content-Disposition","attachment")
+                .header("X-Content-Type-Options","nosniff")
+                .header("Cache-Control","private, no-store")
+                .contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM)
+                .body(service.download(code,actor().id,fileId));
+    }
+
     @GetMapping("/mine")
     public Object mine(@RequestParam(defaultValue="false") boolean host){return service.mine(actor().id,host);}
     @GetMapping("/bookings/{code}/chat/info")

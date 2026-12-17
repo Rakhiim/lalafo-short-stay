@@ -545,3 +545,48 @@ h2{font-size:21px}
 .clusterHead{display:flex;align-items:center;justify-content:space-between;font-weight:600;background:white;padding:6px 0;position:sticky;top:0;margin-bottom:8px}
 .clusterHead button,.leaflet-popup-content button.ghost{font-size:13px;padding:6px 8px;border-radius:8px}
 .leaflet-popup-content .popup+.popup{border-top:1px solid var(--line);padding-top:10px}
+
+/* Личный кабинет и навигация */
+.wrap.personal{max-width:880px;padding-block:24px}
+.saveWrap{position:relative;min-width:0}
+.saveWrap .card{height:100%}
+.heart{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:white;color:#43546a;border:1px solid var(--line);border-radius:50%;width:38px;height:38px;padding:0;box-shadow:0 2px 8px #13375119}
+.heart span{font:26px/1 system-ui}
+.heart:hover,.heart[aria-pressed=true]{color:#df285f;background:#fff4f7}
+.saveWrap>.heart{position:absolute;right:10px;top:10px;z-index:2}
+@media(min-width:861px){.saveWrap .card-body{padding-right:38px}}
+.heart.wide{border-radius:12px;padding:6px 12px;width:auto;margin-top:12px;font-size:14px}
+.dialogRow{display:flex;gap:14px;align-items:center;padding:18px;background:white;border-radius:16px;color:var(--text);line-height:1.55;margin-bottom:8px}
+.dialogRow:hover{background:var(--green-soft)}
+.dialogRow>div{min-width:0;flex:1}
+.dialogRow>div>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dialogRow time{float:right;color:var(--muted);font-size:12px}
+.dialogRow small{color:var(--muted)}
+.bubble .download{display:block;font-size:14px;color:var(--green-dark);background:transparent;white-space:normal;overflow-wrap:anywhere;padding:6px 0;text-align:left}
+.attachmentPreview{display:block;width:240px;max-width:100%;height:160px;object-fit:contain;cursor:pointer;border-radius:10px}
+#attachmentBar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 16px;overflow-wrap:anywhere}
+#attachmentBar button{padding:6px 12px}
+#write textarea{flex:1;min-width:0}
+#write{gap:7px}
+#attach{border-radius:50%}
+.topbar nav{gap:2px;margin-left:0}
+.topbar nav a{padding-inline:9px}
+@media(max-width:1100px){
+ .topbar-in{height:auto;flex-wrap:wrap;padding-block:6px}
+ .topbar nav{order:3;flex:0 0 100%;justify-content:space-between;overflow-x:auto}
+ .topbar .inbox{margin-left:auto}
+ .topbar nav a{padding:7px 4px;font-size:14px}
+ .listing-grid .sticky{top:116px}
+}
+@media(max-width:600px){
+ .topbar nav a{padding:6px 2px;font-size:clamp(10px,2.75vw,13px)}
+ .topbar nav{gap:4px}
+ .dialogRow{gap:10px;padding:12px;font-size:14px}
+ .personal .results .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .saveWrap>.heart{width:32px;height:32px;top:6px;right:6px}
+}
+.facets details{padding:13px 0;border-top:1px solid var(--line)}
+.facets summary{font-size:16px;font-weight:600;cursor:pointer}
+.facets details input[type=search]{margin-top:10px}
+.demoReviews h3{margin:22px 0 6px}
+.demoReviews .guestReview{padding:14px 0}

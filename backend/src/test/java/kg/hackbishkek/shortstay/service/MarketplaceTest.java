@@ -127,6 +127,41 @@ class MarketplaceTest {
         assertEquals(edit.profile(),restored.listing(14L).profile());
         assertTrue(restored.listing(14L).amenities().contains("Стиральная машина"));
     }
+    @Test void personalFavoritesAndPrivateChatFilesSurviveReload() {
+        var s = open();
+        s.favorite(3,1,true);
+        s.favorite(3,1,true);
+        assertTrue(s.favorites(4).isEmpty());
+        var b = send(s);
+        byte[] bytes = "Домофон".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var line = s.upload(b.id(),3,"","заезд.txt",bytes).get(0);
+        assertThrows(ResponseStatusException.class,()->s.download(b.id(),4,line.file().id()));
+        assertThrows(ResponseStatusException.class,()->s.upload(b.id(),4,"","a.txt",bytes));
+        assertThrows(ResponseStatusException.class,()->s.upload(b.id(),3,"","a.jpg",bytes));
+        assertThrows(ResponseStatusException.class,()->s.upload(b.id(),3,"","a.exe",bytes));
+        var again = open();
+        assertEquals(1,again.favorites(3).size());
+        again.favorite(3,1,false);
+        assertTrue(again.favorites(3).isEmpty());
+        assertTrue(again.conversations(4).isEmpty());
+        assertEquals(line.file(),again.conversations(-1).get(0).last().file());
+        assertEquals(b.id(),again.conversations(3).get(0).code());
+        assertArrayEquals(bytes,again.download(b.id(),-1,line.file().id()));
+    }
+
+    @Test void confirmedCancellationDeadlineUsesBishkekDates() {
+        var s=open();
+        var today=LocalDate.now(StayService.BISHKEK);
+        for (int days : new int[]{2,1}) {
+            var d=today.plusDays(days);
+            var b=s.request(new BookingRequest(13,d,d.plusDays(1),1,"Гость","0700123456","",false),3);
+            s.confirm(b.id());
+            if(days==2)assertEquals(BookingStatus.CANCELLED,s.cancelByGuest(b.id()).status());
+            else assertThrows(ResponseStatusException.class,()->s.cancelByGuest(b.id()));
+            assertEquals(days==2,s.quote(13,d,d.plusDays(1)).available());
+        }
+    }
+
     private Booking send(StayService s) {
         var d=LocalDate.now(StayService.BISHKEK).plusDays(40);
         return s.request(new BookingRequest(1,d,d.plusDays(2),1,"Гость","0700123456","",false),3);

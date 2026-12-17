@@ -45,12 +45,28 @@ await call('/bookings',guest,req,409);
 await call(block+'?from='+req.checkIn+'&to='+req.checkOut,host,undefined,204,'DELETE');
 const b=await call('/bookings',guest,req,201);
 const path='/bookings/'+b.id;
+await call('/favorites/'+id,guest,undefined,204,'PUT');
+assert.equal((await call('/favorites',guest))[0].id,id);
+assert.deepEqual(await call('/favorites',other),[]);
+await call('/favorites/'+id,guest,undefined,204,'DELETE');
+assert.deepEqual(await call('/favorites',guest),[]);
+const upload=new FormData();
+upload.append('file',new Blob(['welcome']),'welcome.txt');
+const files=base+path+'/chat/files';
+const sent=await fetch(files,{method:'POST',body:upload,headers:{Authorization:'Bearer '+guest}});
+assert.equal(sent.status,200);
+const fileId=(await sent.json())[0].file.id;
+const download=token=>fetch(files+'/'+fileId,{headers:{Authorization:'Bearer '+token}});
+assert.equal((await download(other)).status,403);
+assert.equal(await (await download(host)).text(),'welcome');
+assert.equal((await call('/chats',host))[0].last.file.id,fileId);
+assert.deepEqual(await call('/chats',other),[]);
 await call('/bookings',other,req,409);
 assert.equal((await call(path,guest)).address,null);
 await call(path,other,undefined,403);
 await call(path+'/chat',other,undefined,403);
 await call(path+'/chat',guest,{text:'Здравствуйте'});
-assert.equal((await call(path+'/chat',host,{text:'Добрый день'})).length,2);
+assert.equal((await call(path+'/chat',host,{text:'Добрый день'})).length,3);
 await call('/host'+path+'/confirm',other,{},403);
 const review={stars:5,text:'Хорошо',tags:['clean','photo']};
 await call(path+'/review',guest,review,400);
@@ -70,7 +86,7 @@ assert.ok((await call('/bookings/'+second.id+'/similar',guest)).length);
 console.log('OK');
 // Every entry point must load the same UI and avoid stale links.
 let version;
-for(const page of ['index','listing','auth','host','edit','mine','status','chat','book']){
+for(const page of ['index','listing','auth','host','edit','mine','status','chat','book','chats','favorites']){
   const response=await fetch(new URL('/'+page+'.html',base));
   assert.equal(response.status,200,page);
   assert.match(response.headers.get('cache-control')||'',/no-store/,page);

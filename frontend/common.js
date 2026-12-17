@@ -11,7 +11,7 @@ const $ = id => document.getElementById(id);
 async function api(path, options = {}) {
   let res;
   try {
-    res = await fetch(window.API_BASE + path, { headers: { 'Content-Type': 'application/json', ...(account ? {Authorization:'Bearer '+account.token} : {}) }, ...options });
+    res = await fetch(window.API_BASE + path, { headers: { ...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}), ...(account ? {Authorization:'Bearer '+account.token} : {}) }, ...options });
   } catch (e) {
     throw new Error('Сервер недоступен. Запущен ли бэкенд? (' + window.API_BASE + ')');
   }
@@ -68,7 +68,7 @@ function cardHtml(card, params) {
        <span class="total-line">${card.nights} ${nightsWord(card.nights)} = ${money(card.total)}</span>`
     : '<span class="muted small">Выберите даты — покажем итог</span>';
   return `
-    <a class="card" href="${link}">
+    <div class="saveWrap">${favoriteButton(l.id)}<a class="card" href="${link}">
       <div class="card-photo">
         <img class="catalogCover" loading="lazy" src="${esc(l.photos[0])}" alt="">
         <span class="badge online">${l.imported?"Lalafo · демо":"⚡ Бронь онлайн"}</span>
@@ -83,7 +83,7 @@ function cardHtml(card, params) {
           <span class="muted small">📍 ${String(l.distanceKm).replace('.', ',')} км до центра · ${l.walkMinutes} мин пешком</span>
         </div>
       </div>
-    </a>`;
+    </a></div>`;
 }
 
 /**
@@ -134,7 +134,7 @@ function returnPath(path){
   if(!path)return fallback;
   try{
     const url=new URL(path,location.origin);
-    if(url.origin!==location.origin || !/^\/(index|listing|book|mine|status|chat|host|edit)\.html$/.test(url.pathname))return fallback;
+    if(url.origin!==location.origin || !/^\/(index|listing|book|mine|status|chat|chats|favorites|host|edit)\.html$/.test(url.pathname))return fallback;
     url.searchParams.set('ui',UI);
     return url.pathname+url.search;
   }catch{return fallback}
@@ -161,7 +161,7 @@ function renderHeader(active){
   h.className='topbar';
   h.innerHTML=`<div class="wrap topbar-in">
     <a class="logo" href="${route('index')}">lalafo</a>
-    <nav>${[['guest','index','Найти жильё'],['mine','mine','Мои заявки'],['host','host','Арендодатель']].map(([key,page,name])=>
+    <nav>${[['guest','index','Найти жильё'],['favorites','favorites','Избранное'],['chats','chats','Чаты'],['mine','mine','Мои заявки'],['host','host','Арендодатель']].map(([key,page,name])=>
       `<a data-page="${page}" href="${route(page)}" class="${active===key?'on':''}">${name}</a>`).join('')}</nav>
     <div class="inbox">
   <button type="button" id="bell" aria-label="Уведомления" aria-expanded="false" aria-controls="inboxPanel">
@@ -176,7 +176,7 @@ function renderHeader(active){
   </section></div>
     <button class="small grey" id="access">${account?esc(account.name)+' · Выйти':'Войти'}</button></div>`;
   document.body.prepend(h);
-  if (!document.body.classList.contains('browse') && !/\/(chat|auth|edit|host)\.html$/.test(location.pathname)) {
+  if (!document.body.classList.contains('browse') && !/\/(chat|chats|favorites|auth|edit|host)\.html$/.test(location.pathname)) {
     h.insertAdjacentHTML('afterend', '<form class="wrap finder secondary" action="index.html"><span class="category">Посуточная аренда</span><input type="hidden" name="ui" value="'+UI+'"><input name="q" type="search" placeholder="Я ищу…" aria-label="Поиск жилья"><button class="find">Поиск</button></form>');
   }
   const inbox = h.querySelector(".inbox");
@@ -335,3 +335,38 @@ window.addEventListener('booking-changed',refresh);
 refresh();
 setInterval(refresh,3000);
 }
+
+let savedHomes=new Set();
+function favoriteButton(id,wide=false){
+  const active=savedHomes.has(id);
+  return `<button type="button" data-favorite="${id}" class="heart ${wide?'wide':''}" aria-pressed="${active}" aria-label="${active?'Убрать из избранного':'Добавить в избранное'}"><span aria-hidden="true">${active?'♥':'♡'}</span>${wide?(active?'В избранном':'В избранное'):''}</button>`;
+}
+function updateHearts(){
+  document.querySelectorAll('[data-favorite]').forEach(b=>{
+    b.outerHTML=favoriteButton(+b.dataset.favorite,b.classList.contains('wide'));
+  });
+}
+async function fetchFavorites(){
+  const homes=await api('/api/favorites');
+  savedHomes=new Set(homes.map(l=>l.id));
+  updateHearts();
+  return homes;
+}
+if(account&&($('cards')||$('savePlace')||$('similar')))fetchFavorites().catch(()=>{});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-favorite]');
+  if(!b)return;
+  e.preventDefault();
+  if(!account){signIn();return}
+  const id=Number(b.dataset.favorite),remove=savedHomes.has(id);
+  b.disabled=true;
+  try{
+    await api('/api/favorites/'+id,{method:remove?'DELETE':'PUT'});
+    if(remove)savedHomes.delete(id);else savedHomes.add(id);
+    updateHearts();
+    window.dispatchEvent(new CustomEvent('saved-changed',{detail:id}));
+  }catch(err){b.disabled=false;alert(err.message)}
+});
+window.addEventListener('pageshow',e=>{
+  if(e.persisted&&account)fetchFavorites().catch(()=>{});
+});
